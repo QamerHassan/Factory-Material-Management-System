@@ -1,0 +1,6 @@
+@FactoryMms.Api_HostAddress = http://localhost:5116
+
+GET {{FactoryMms.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,540 @@
+using System;
+using System.Collections.Generic;
+using FactoryMms.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace FactoryMms.Infrastructure.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+    }
+
+    public virtual DbSet<ApprovalHistory> ApprovalHistories { get; set; } = null!;
+    public virtual DbSet<AuditLog> AuditLogs { get; set; } = null!;
+    public virtual DbSet<Driver> Drivers { get; set; } = null!;
+    public virtual DbSet<GateTransaction> GateTransactions { get; set; } = null!;
+    public virtual DbSet<Inspection> Inspections { get; set; } = null!;
+    public virtual DbSet<InventoryStock> InventoryStocks { get; set; } = null!;
+    public virtual DbSet<InventoryTransaction> InventoryTransactions { get; set; } = null!;
+    public virtual DbSet<Material> Materials { get; set; } = null!;
+    public virtual DbSet<MaterialCategory> MaterialCategories { get; set; } = null!;
+    public virtual DbSet<MaterialRequest> MaterialRequests { get; set; } = null!;
+    public virtual DbSet<Notification> Notifications { get; set; } = null!;
+    public virtual DbSet<NumberSequence> NumberSequences { get; set; } = null!;
+    public virtual DbSet<Permission> Permissions { get; set; } = null!;
+    public virtual DbSet<QrCode> QrCodes { get; set; } = null!;
+    public virtual DbSet<RequestItem> RequestItems { get; set; } = null!;
+    public virtual DbSet<RequestStatusHistory> RequestStatusHistories { get; set; } = null!;
+    public virtual DbSet<Role> Roles { get; set; } = null!;
+    public virtual DbSet<Supplier> Suppliers { get; set; } = null!;
+    public virtual DbSet<Unit> Units { get; set; } = null!;
+    public virtual DbSet<User> Users { get; set; } = null!;
+    public virtual DbSet<Vehicle> Vehicles { get; set; } = null!;
+    public virtual DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasPostgresExtension("pgcrypto");
+
+        modelBuilder.Entity<ApprovalHistory>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("approval_history_pkey");
+            entity.ToTable("approval_history");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.Action).HasMaxLength(20).HasColumnName("action");
+            entity.Property(e => e.ApprovedBy).HasColumnName("approved_by");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Remarks).HasMaxLength(1000).HasColumnName("remarks");
+            entity.Property(e => e.RequestId).HasColumnName("request_id");
+
+            entity.HasOne(d => d.ApprovedByNavigation).WithMany(p => p.ApprovalHistories)
+                .HasForeignKey(d => d.ApprovedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_approval_user");
+
+            entity.HasOne(d => d.Request).WithMany(p => p.ApprovalHistories)
+                .HasForeignKey(d => d.RequestId)
+                .HasConstraintName("fk_approval_request");
+        });
+
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("audit_logs_pkey");
+            entity.ToTable("audit_logs");
+
+            entity.HasIndex(e => e.CreatedAt, "idx_audit_logs_created");
+            entity.HasIndex(e => new { e.EntityName, e.EntityId }, "idx_audit_logs_entity");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.Action).HasMaxLength(100).HasColumnName("action");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.EntityId).HasColumnName("entity_id");
+            entity.Property(e => e.EntityName).HasMaxLength(100).HasColumnName("entity_name");
+            entity.Property(e => e.IpAddress).HasMaxLength(100).HasColumnName("ip_address");
+            entity.Property(e => e.NewValues).HasColumnType("jsonb").HasColumnName("new_values");
+            entity.Property(e => e.OldValues).HasColumnType("jsonb").HasColumnName("old_values");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.User).WithMany(p => p.AuditLogs)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("fk_audit_user");
+        });
+
+        modelBuilder.Entity<Driver>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("drivers_pkey");
+            entity.ToTable("drivers");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.LicenseNumber).HasMaxLength(100).HasColumnName("license_number");
+            entity.Property(e => e.Name).HasMaxLength(200).HasColumnName("name");
+            entity.Property(e => e.Phone).HasMaxLength(50).HasColumnName("phone");
+        });
+
+        modelBuilder.Entity<GateTransaction>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("gate_transactions_pkey");
+            entity.ToTable("gate_transactions");
+            entity.HasIndex(e => e.RequestId, "gate_transactions_request_id_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.ConfirmedAt).HasDefaultValueSql("now()").HasColumnName("confirmed_at");
+            entity.Property(e => e.DriverName).HasMaxLength(200).HasColumnName("driver_name");
+            entity.Property(e => e.GateAction).HasMaxLength(10).HasColumnName("gate_action");
+            entity.Property(e => e.ScanMethod).HasMaxLength(10).HasColumnName("scan_method");
+            entity.Property(e => e.GateOperatorId).HasColumnName("gate_operator_id");
+            entity.Property(e => e.Remarks).HasMaxLength(500).HasColumnName("remarks");
+            entity.Property(e => e.RequestId).HasColumnName("request_id");
+            entity.Property(e => e.VehicleNumber).HasMaxLength(100).HasColumnName("vehicle_number");
+
+            entity.HasOne(d => d.GateOperator).WithMany(p => p.GateTransactions)
+                .HasForeignKey(d => d.GateOperatorId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_gate_user");
+
+            entity.HasOne(d => d.Request).WithOne(p => p.GateTransaction)
+                .HasForeignKey<GateTransaction>(d => d.RequestId)
+                .HasConstraintName("fk_gate_request");
+        });
+
+        modelBuilder.Entity<Inspection>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("inspections_pkey");
+            entity.ToTable("inspections");
+            entity.HasIndex(e => e.RequestId, "inspections_request_id_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CheckedAt).HasDefaultValueSql("now()").HasColumnName("checked_at");
+            entity.Property(e => e.CheckedBy).HasColumnName("checked_by");
+            entity.Property(e => e.Remarks).HasMaxLength(1000).HasColumnName("remarks");
+            entity.Property(e => e.RequestId).HasColumnName("request_id");
+            entity.Property(e => e.Result).HasMaxLength(20).HasColumnName("result");
+
+            entity.HasOne(d => d.CheckedByNavigation).WithMany(p => p.Inspections)
+                .HasForeignKey(d => d.CheckedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_inspection_user");
+
+            entity.HasOne(d => d.Request).WithOne(p => p.Inspection)
+                .HasForeignKey<Inspection>(d => d.RequestId)
+                .HasConstraintName("fk_inspection_request");
+        });
+
+        modelBuilder.Entity<InventoryStock>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("inventory_stock_pkey");
+            entity.ToTable("inventory_stock");
+            entity.HasIndex(e => e.MaterialId, "inventory_stock_material_id_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.Quantity).HasPrecision(18, 3).HasDefaultValue(0m).HasColumnName("quantity");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Material).WithOne(p => p.InventoryStock)
+                .HasForeignKey<InventoryStock>(d => d.MaterialId)
+                .HasConstraintName("fk_stock_material");
+        });
+
+        modelBuilder.Entity<InventoryTransaction>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("inventory_transactions_pkey");
+            entity.ToTable("inventory_transactions");
+
+            entity.HasIndex(e => e.CreatedAt, "idx_inv_trans_created");
+            entity.HasIndex(e => e.MaterialId, "idx_inv_trans_material");
+            entity.HasIndex(e => e.RequestId, "idx_inv_trans_request");
+            entity.HasIndex(e => new { e.MaterialId, e.Seq }, "idx_inv_trans_mat_seq");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.Seq).HasColumnName("seq").ValueGeneratedOnAdd();
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.PerformedBy).HasColumnName("performed_by");
+            entity.Property(e => e.Quantity).HasPrecision(18, 3).HasColumnName("quantity");
+            entity.Property(e => e.QuantityAfter).HasPrecision(18, 3).HasColumnName("quantity_after");
+            entity.Property(e => e.QuantityBefore).HasPrecision(18, 3).HasColumnName("quantity_before");
+            entity.Property(e => e.RequestId).HasColumnName("request_id");
+            entity.Property(e => e.TransactionType).HasMaxLength(20).HasColumnName("transaction_type");
+
+            entity.HasOne(d => d.Material).WithMany(p => p.InventoryTransactions)
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_trans_material");
+
+            entity.HasOne(d => d.PerformedByNavigation).WithMany(p => p.InventoryTransactions)
+                .HasForeignKey(d => d.PerformedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_trans_user");
+
+            entity.HasOne(d => d.Request).WithMany(p => p.InventoryTransactions)
+                .HasForeignKey(d => d.RequestId)
+                .HasConstraintName("fk_trans_request");
+        });
+
+        modelBuilder.Entity<Material>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("materials_pkey");
+            entity.ToTable("materials");
+
+            entity.HasIndex(e => e.CategoryId, "idx_materials_category");
+            entity.HasIndex(e => e.MaterialCode, "idx_materials_code");
+            entity.HasIndex(e => e.MaterialCode, "materials_material_code_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CategoryId).HasColumnName("category_id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Description).HasMaxLength(500).HasColumnName("description");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.MaterialCode).HasMaxLength(100).HasColumnName("material_code");
+            entity.Property(e => e.MaximumStock).HasPrecision(18, 3).HasColumnName("maximum_stock");
+            entity.Property(e => e.MinimumStock).HasPrecision(18, 3).HasDefaultValue(0m).HasColumnName("minimum_stock");
+            entity.Property(e => e.Name).HasMaxLength(200).HasColumnName("name");
+            entity.Property(e => e.UnitId).HasColumnName("unit_id");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Category).WithMany(p => p.Materials)
+                .HasForeignKey(d => d.CategoryId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_material_category");
+
+            entity.HasOne(d => d.Unit).WithMany(p => p.Materials)
+                .HasForeignKey(d => d.UnitId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_material_unit");
+        });
+
+        modelBuilder.Entity<MaterialCategory>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("material_categories_pkey");
+            entity.ToTable("material_categories");
+            entity.HasIndex(e => e.Name, "material_categories_name_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Description).HasMaxLength(500).HasColumnName("description");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.Name).HasMaxLength(150).HasColumnName("name");
+        });
+
+        modelBuilder.Entity<MaterialRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("material_requests_pkey");
+            entity.ToTable("material_requests");
+
+            entity.HasIndex(e => e.RequestedAt, "idx_requests_date");
+            entity.HasIndex(e => e.RequestNo, "idx_requests_no");
+            entity.HasIndex(e => e.RequestedBy, "idx_requests_requester");
+            entity.HasIndex(e => e.Status, "idx_requests_status");
+            entity.HasIndex(e => new { e.Status, e.CreatedAt }, "idx_requests_status_created");
+            entity.HasIndex(e => e.RequestNo, "material_requests_request_no_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Destination).HasMaxLength(500).HasColumnName("destination");
+            entity.Property(e => e.DriverId).HasColumnName("driver_id");
+            entity.Property(e => e.Reason).HasMaxLength(500).HasColumnName("reason");
+            entity.Property(e => e.RequestNo).HasMaxLength(50).HasColumnName("request_no");
+            entity.Property(e => e.RequestType).HasMaxLength(10).HasColumnName("request_type");
+            entity.Property(e => e.RequestedAt).HasDefaultValueSql("now()").HasColumnName("requested_at");
+            entity.Property(e => e.RequestedBy).HasColumnName("requested_by");
+            entity.Property(e => e.RowVersion).HasColumnName("row_version").HasDefaultValue(0).IsConcurrencyToken();
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("DRAFT").HasColumnName("status");
+            entity.Property(e => e.SubmittedAt).HasColumnName("submitted_at");
+            entity.Property(e => e.SupplierId).HasColumnName("supplier_id");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+            entity.Property(e => e.VehicleId).HasColumnName("vehicle_id");
+
+            entity.HasOne(d => d.Driver).WithMany(p => p.MaterialRequests)
+                .HasForeignKey(d => d.DriverId)
+                .HasConstraintName("fk_request_driver");
+
+            entity.HasOne(d => d.RequestedByNavigation).WithMany(p => p.MaterialRequests)
+                .HasForeignKey(d => d.RequestedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_request_user");
+
+            entity.HasOne(d => d.Supplier).WithMany(p => p.MaterialRequests)
+                .HasForeignKey(d => d.SupplierId)
+                .HasConstraintName("fk_request_supplier");
+
+            entity.HasOne(d => d.Vehicle).WithMany(p => p.MaterialRequests)
+                .HasForeignKey(d => d.VehicleId)
+                .HasConstraintName("fk_request_vehicle");
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("notifications_pkey");
+            entity.ToTable("notifications");
+            entity.HasIndex(e => new { e.UserId, e.IsRead }, "idx_notifications_user_unread");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.IsRead).HasDefaultValue(false).HasColumnName("is_read");
+            entity.Property(e => e.Message).HasMaxLength(1000).HasColumnName("message");
+            entity.Property(e => e.NotificationType).HasMaxLength(50).HasColumnName("notification_type");
+            entity.Property(e => e.Title).HasMaxLength(200).HasColumnName("title");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.User).WithMany(p => p.Notifications)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("fk_notification_user");
+        });
+
+        modelBuilder.Entity<Permission>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("permissions_pkey");
+            entity.ToTable("permissions");
+            entity.HasIndex(e => e.Name, "permissions_name_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Description).HasMaxLength(255).HasColumnName("description");
+            entity.Property(e => e.Name).HasMaxLength(100).HasColumnName("name");
+        });
+
+        modelBuilder.Entity<QrCode>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("qr_codes_pkey");
+            entity.ToTable("qr_codes");
+            entity.HasIndex(e => e.QrValue, "qr_codes_qr_value_key").IsUnique();
+            entity.HasIndex(e => e.RequestId, "qr_codes_request_id_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.QrValue).HasMaxLength(150).HasColumnName("qr_value");
+            entity.Property(e => e.RequestId).HasColumnName("request_id");
+
+            entity.HasOne(d => d.Request).WithOne(p => p.QrCode)
+                .HasForeignKey<QrCode>(d => d.RequestId)
+                .HasConstraintName("fk_qr_request");
+        });
+
+        modelBuilder.Entity<RequestItem>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("request_items_pkey");
+            entity.ToTable("request_items");
+
+            entity.HasIndex(e => e.MaterialId, "idx_request_items_material");
+            entity.HasIndex(e => e.RequestId, "idx_request_items_request");
+            entity.HasIndex(e => new { e.RequestId, e.MaterialId }, "uq_request_material").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.ActualQuantity).HasPrecision(18, 3).HasColumnName("actual_quantity");
+            entity.Property(e => e.ConfirmedQuantity).HasPrecision(18, 3).HasColumnName("confirmed_quantity");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.Remarks).HasMaxLength(500).HasColumnName("remarks");
+            entity.Property(e => e.RequestId).HasColumnName("request_id");
+            entity.Property(e => e.RequestedQuantity).HasPrecision(18, 3).HasColumnName("requested_quantity");
+
+            entity.HasOne(d => d.Material).WithMany(p => p.RequestItems)
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_request_item_material");
+
+            entity.HasOne(d => d.Request).WithMany(p => p.RequestItems)
+                .HasForeignKey(d => d.RequestId)
+                .HasConstraintName("fk_request_item_request");
+        });
+
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("roles_pkey");
+            entity.ToTable("roles");
+            entity.HasIndex(e => e.Name, "roles_name_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Description).HasMaxLength(255).HasColumnName("description");
+            entity.Property(e => e.Name).HasMaxLength(50).HasColumnName("name");
+
+            entity.HasMany(d => d.Permissions).WithMany(p => p.Roles)
+                .UsingEntity<Dictionary<string, object>>(
+                    "RolePermission",
+                    r => r.HasOne<Permission>().WithMany()
+                        .HasForeignKey("PermissionId")
+                        .HasConstraintName("fk_role_permissions_permission"),
+                    l => l.HasOne<Role>().WithMany()
+                        .HasForeignKey("RoleId")
+                        .HasConstraintName("fk_role_permissions_role"),
+                    j =>
+                    {
+                        j.HasKey("RoleId", "PermissionId").HasName("role_permissions_pkey");
+                        j.ToTable("role_permissions");
+                        j.IndexerProperty<Guid>("RoleId").HasColumnName("role_id");
+                        j.IndexerProperty<Guid>("PermissionId").HasColumnName("permission_id");
+                    });
+        });
+
+        modelBuilder.Entity<Supplier>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("suppliers_pkey");
+            entity.ToTable("suppliers");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.Address).HasMaxLength(500).HasColumnName("address");
+            entity.Property(e => e.ContactPerson).HasMaxLength(200).HasColumnName("contact_person");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Email).HasMaxLength(255).HasColumnName("email");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.Name).HasMaxLength(200).HasColumnName("name");
+            entity.Property(e => e.Phone).HasMaxLength(50).HasColumnName("phone");
+        });
+
+        modelBuilder.Entity<Unit>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("units_pkey");
+            entity.ToTable("units");
+            entity.HasIndex(e => e.Abbreviation, "units_abbreviation_key").IsUnique();
+            entity.HasIndex(e => e.Name, "units_name_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.Abbreviation).HasMaxLength(20).HasColumnName("abbreviation");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Name).HasMaxLength(100).HasColumnName("name");
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("users_pkey");
+            entity.ToTable("users");
+
+            entity.HasIndex(e => e.Email, "idx_users_email");
+            entity.HasIndex(e => e.Username, "idx_users_username");
+            entity.HasIndex(e => e.Email, "users_email_key").IsUnique();
+            entity.HasIndex(e => e.Username, "users_username_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Email).HasMaxLength(255).HasColumnName("email");
+            entity.Property(e => e.FullName).HasMaxLength(200).HasColumnName("full_name");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.PasswordHash).HasColumnName("password_hash");
+            entity.Property(e => e.Phone).HasMaxLength(50).HasColumnName("phone");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+            entity.Property(e => e.Username).HasMaxLength(100).HasColumnName("username");
+
+            entity.HasMany(d => d.Roles).WithMany(p => p.Users)
+                .UsingEntity<Dictionary<string, object>>(
+                    "UserRole",
+                    r => r.HasOne<Role>().WithMany()
+                        .HasForeignKey("RoleId")
+                        .HasConstraintName("fk_user_roles_role"),
+                    l => l.HasOne<User>().WithMany()
+                        .HasForeignKey("UserId")
+                        .HasConstraintName("fk_user_roles_user"),
+                    j =>
+                    {
+                        j.HasKey("UserId", "RoleId").HasName("user_roles_pkey");
+                        j.ToTable("user_roles");
+                        j.IndexerProperty<Guid>("UserId").HasColumnName("user_id");
+                        j.IndexerProperty<Guid>("RoleId").HasColumnName("role_id");
+                    });
+        });
+
+        modelBuilder.Entity<Vehicle>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("vehicles_pkey");
+            entity.ToTable("vehicles");
+            entity.HasIndex(e => e.VehicleNumber, "vehicles_vehicle_number_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.Description).HasMaxLength(255).HasColumnName("description");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.VehicleNumber).HasMaxLength(100).HasColumnName("vehicle_number");
+            entity.Property(e => e.VehicleType).HasMaxLength(100).HasColumnName("vehicle_type");
+        });
+
+        // Additive table: refresh_tokens
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("refresh_tokens_pkey");
+            entity.ToTable("refresh_tokens");
+
+            entity.HasIndex(e => e.TokenHash, "idx_refresh_tokens_token_hash");
+            entity.HasIndex(e => e.UserId, "idx_refresh_tokens_user_id");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.TokenHash).HasMaxLength(255).HasColumnName("token_hash");
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.RevokedAt).HasColumnName("revoked_at");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+
+            entity.HasOne(d => d.User).WithMany(p => p.RefreshTokens)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_refresh_tokens_user");
+        });
+
+        // Phase 3: NumberSequence
+        modelBuilder.Entity<NumberSequence>(entity =>
+        {
+            entity.HasKey(e => e.Name).HasName("pk_number_sequences");
+            entity.ToTable("number_sequences");
+
+            entity.Property(e => e.Name).HasMaxLength(50).HasColumnName("name");
+            entity.Property(e => e.LastValue).HasColumnName("last_value").HasDefaultValue(0L);
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+        });
+
+        // Phase 3: RequestStatusHistory
+        modelBuilder.Entity<RequestStatusHistory>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("pk_request_status_history");
+            entity.ToTable("request_status_history");
+
+            entity.HasIndex(e => e.RequestId, "idx_rsh_request");
+            entity.HasIndex(e => e.ChangedAt, "idx_rsh_changed_at");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.RequestId).HasColumnName("request_id");
+            entity.Property(e => e.FromStatus).HasMaxLength(30).HasColumnName("from_status");
+            entity.Property(e => e.ToStatus).HasMaxLength(30).HasColumnName("to_status");
+            entity.Property(e => e.ChangedBy).HasColumnName("changed_by");
+            entity.Property(e => e.Comment).HasMaxLength(1000).HasColumnName("comment");
+            entity.Property(e => e.ChangedAt).HasDefaultValueSql("now()").HasColumnName("changed_at");
+
+            entity.HasOne(d => d.Request).WithMany(p => p.StatusHistories)
+                .HasForeignKey(d => d.RequestId)
+                .HasConstraintName("fk_rsh_request");
+
+            entity.HasOne(d => d.ChangedByNavigation).WithMany()
+                .HasForeignKey(d => d.ChangedBy)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("fk_rsh_user");
+        });
+    }
+}
