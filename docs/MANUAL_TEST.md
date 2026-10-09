@@ -1,243 +1,218 @@
-# Manual Walkthrough & End-to-End Verification Guide
+# MANUAL_TEST.md — Phase 10.5 Manual Verification Checklist
 
-This guide walks through the complete end-to-end verification of the Factory Material Management System across all user roles, covering both Incoming (IN) and Outgoing (OUT) workflows, gate confirmation, and stock verification in pgAdmin/psql.
-
----
-
-## 1. Demo Credentials
-
-| Role | Username | Password | Key Capabilities |
-|---|---|---|---|
-| **Admin** | `admin` | `5121472` (or `Admin123!`) | Full system management, master data, reconciliation |
-| **Employee** | `employee` | `Employee123!` | Create, edit, submit, cancel requests; view QR gate pass |
-| **Checker** | `checker` | `Checker123!` | Physical inspection, record actual quantities and remarks |
-| **Manager** | `manager` | `Manager123!` | Review inspections and variances, approve/reject requests |
-| **Gate Operator** | `gate` | `Gate123!` | QR code scanning, vehicle/driver verification, stock confirmation |
+> **Scope:** UI/UX enhancements only. Business logic, stock transitions, and approval rules are unchanged.
 
 ---
 
-## 2. End-to-End Walkthrough: IN Workflow (Stock Inflow)
+## Prerequisites
 
-### Step 1: Create and Submit IN Request (Employee)
-1. Navigate to `http://localhost:3000/login` and log in as `employee` / `Employee123!`.
-2. Go to **New Request** (`/employee/requests/new`).
-3. Select **Request Type**: `IN (Incoming Material)`.
-4. Choose Supplier: `Apex Industrial Supplies`.
-5. Select Vehicle: `TRK-01` and Driver: `Robert Fox`.
-6. Add Item: Material `Steel Rebar 12mm` (`RM-STL-001`), Quantity `50.000`.
-7. Enter Reason: `Routine manufacturing replenishment`.
-8. Click **Submit Request**.
-9. Status advances: `DRAFT` &rarr; `PENDING_CHECK`. Note down the generated request number (e.g. `REQ-IN-000001`).
+```powershell
+# Backend
+$env:DB_PASSWORD = "<YOUR_DB_PASSWORD>"
+$env:JWT_SECRET  = "super_secret_jwt_key_factory_material_tracking_system_2026_secure!"
+cd backend\src\FactoryMms.Api && dotnet run --environment Development
 
-### Step 2: Physical Inspection (Checker)
-1. Log in as `checker` / `Checker123!`.
-2. Navigate to **Pending Inspections** (`/checker/pending`).
-3. Locate `REQ-IN-000001` and click **Inspect**.
-4. Enter Actual Quantity: `50.000` (zero variance) and Remarks: `Physical goods verified in intact bundle`.
-5. Click **Pass & Submit Inspection**.
-6. Status advances: `CHECKED` &rarr; `PENDING_APPROVAL`.
+# AI service (optional — dashboards degrade gracefully without it)
+$env:AI_SERVICE_API_KEY = "test_ai_key_secure_random_32_chars_2026"
+cd ai-service && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-### Step 3: Authorization (Manager)
-1. Log in as `manager` / `Manager123!`.
-2. Navigate to **Pending Approvals** (`/manager/pending`).
-3. Locate `REQ-IN-000001` and click **Review**.
-4. Verify inspection details and 0% variance.
-5. Enter Remarks: `Authorized for intake`. Click **Approve**.
-6. Status advances: `APPROVED` &rarr; `READY_FOR_GATE`.
-
-### Step 4: Physical Gate Verification & Confirmation (Gate Operator)
-1. Log in as `gate` / `Gate123!`.
-2. Go to **Gate Operations** (`/gate`).
-3. Enter `REQ-IN-000001` in the lookup field (or scan using camera).
-4. Verify vehicle number (`TRK-01`) and driver (`Robert Fox`).
-5. Confirm quantity `50.000`. Select Scan Method `QR` (or `MANUAL`).
-6. Click **Confirm Passage**.
-7. Status advances to `COMPLETED`. The Confirmation Receipt modal opens showing `Stock Before: X` &rarr; `Stock After: X + 50.000`.
-
----
-
-## 3. End-to-End Walkthrough: OUT Workflow (Stock Outflow)
-
-### Step 1: Create and Submit OUT Request (Employee)
-1. Log in as `employee` / `Employee123!`.
-2. Go to **New Request** (`/employee/requests/new`).
-3. Select **Request Type**: `OUT (Outgoing Material)`.
-4. Destination: `Assembly Line Plant B`.
-5. Vehicle: `VAN-02`, Driver: `Carlos Morales`.
-6. Item: `Steel Rebar 12mm` (`RM-STL-001`), Quantity `20.000`.
-7. Reason: `Production batch issue`.
-8. Submit &rarr; status becomes `PENDING_CHECK`. Note request number (e.g. `REQ-OUT-000002`).
-
-### Step 2: Inspection & Approval
-1. Log in as `checker` / `Checker123!`, inspect quantity `20.000`, click **Pass & Submit**.
-2. Log in as `manager` / `Manager123!`, review, click **Approve** &rarr; becomes `READY_FOR_GATE`.
-
-### Step 3: Gate Confirmation (Gate Operator)
-1. Log in as `gate` / `Gate123!`.
-2. Go to `/gate`, look up `REQ-OUT-000002`.
-3. Notice Available Stock is shown in real-time.
-4. Confirm quantity `20.000` &rarr; Click **Confirm Passage**.
-5. Status becomes `COMPLETED`. Receipt displays stock reduction by `20.000`.
-
----
-
-## 4. Verification Queries (pgAdmin / psql)
-
-Run these queries in pgAdmin or psql to verify database integrity:
-
-```sql
--- 1. Compare inventory_stock against the sum of inventory_transactions
-SELECT 
-    m.material_code,
-    m.name,
-    s.quantity AS stock_balance,
-    COALESCE(SUM(
-        CASE 
-            WHEN t.transaction_type IN ('IN', 'ADJUSTMENT') THEN t.quantity 
-            ELSE -t.quantity 
-        END
-    ), 0) AS ledger_sum,
-    (s.quantity - COALESCE(SUM(
-        CASE 
-            WHEN t.transaction_type IN ('IN', 'ADJUSTMENT') THEN t.quantity 
-            ELSE -t.quantity 
-        END
-    ), 0)) AS difference
-FROM materials m
-JOIN inventory_stock s ON m.id = s.material_id
-LEFT JOIN inventory_transactions t ON m.id = t.material_id
-GROUP BY m.material_code, m.name, s.quantity
-ORDER BY m.material_code;
-
--- 2. Inspect the immutable ledger for a specific material
-SELECT 
-    t.created_at,
-    t.transaction_type,
-    t.quantity,
-    t.quantity_before,
-    t.quantity_after,
-    r.request_no,
-    u.full_name AS performed_by
-FROM inventory_transactions t
-JOIN materials m ON t.material_id = m.id
-LEFT JOIN material_requests r ON t.request_id = r.id
-JOIN users u ON t.performed_by = u.id
-WHERE m.material_code = 'RM-STL-001'
-ORDER BY t.created_at ASC;
-
--- 3. Verify that requests in PENDING_CHECK / PENDING_APPROVAL / READY_FOR_GATE created NO ledger rows
-SELECT 
-    r.request_no, 
-    r.status, 
-    COUNT(t.id) AS transaction_count
-FROM material_requests r
-LEFT JOIN inventory_transactions t ON r.id = t.request_id
-WHERE r.status != 'COMPLETED'
-GROUP BY r.request_no, r.status;
--- Expected result: transaction_count is 0 for all non-completed requests.
+# Frontend
+cd frontend && npm run dev
 ```
 
 ---
 
-## 5. How to Test Camera QR Scanner on a Phone over HTTPS
+## MT-01 — Dark / Light / System Theme Toggle
 
-Browsers restrict camera access (`navigator.mediaDevices.getUserMedia`) to **Secure Contexts** (`https://` or `localhost`). When testing from a mobile phone connected to the same LAN as your development PC, `http://<LAN_IP>:3000` will be blocked by Chrome/Safari.
-
-### Option A: Next.js Experimental HTTPS (Recommended)
-Next.js supports built-in local HTTPS with automatic self-signed certificate generation:
-
-```bash
-cd frontend
-npm run dev -- --experimental-https
-```
-1. Open the output HTTPS URL (e.g. `https://192.168.1.X:3000/gate`) on your mobile device.
-2. Accept the self-signed certificate warning ("Proceed to website").
-3. Grant camera permissions when prompted.
-
-### Option B: Cloudflare Tunnel / LocalTunnel / Ngrok
-Expose your local frontend and backend securely without certificate warnings:
-
-```bash
-# Using Cloudflare Quick Tunnels
-npx cloudflared tunnel --url http://localhost:3000
-```
-Open the generated `https://<random-subdomain>.trycloudflare.com` URL on your mobile phone.
-
-### Option C: Chrome Unsecure Origins Flag (Android Chrome only)
-1. On phone Chrome, navigate to: `chrome://flags/#unsafely-treat-insecure-origin-as-secure`
-2. Add your development server URL: `http://<your-pc-ip>:3000`
-3. Enable and relaunch Chrome. Camera access will now be allowed over plain HTTP.
+| # | Step | Expected |
+|---|------|----------|
+| 1 | Open `http://localhost:3000/login` | Page loads in **dark** mode |
+| 2 | Log in as any user | Dashboard still dark |
+| 3 | Click 🌙 button (top-right header) | Switches to **light** mode |
+| 4 | Reload (F5) | Light mode **persists** — no flash |
+| 5 | Click toggle again | **System** mode |
+| 6 | Click again | Back to **Dark** |
+| 7 | DevTools → Local Storage | Key `fmms-theme` = current selection |
 
 ---
 
-## 6. AI Advisory Feature Verification (Phase 9)
+## MT-02 — Admin Dashboard Charts
 
-All AI features are strictly advisory and never directly modify inventory, stock, or approval chains.
+Login: `Admin` / `5121472`
 
-### 6.1 Real-Time Request Hint (Employee)
-1. Log in as `employee` / `Employee123!`.
-2. Go to **New Request** (`/employee/requests/new`).
-3. Select `OUT (Outgoing Material)`. Choose material `Steel Rebar 12mm`.
-4. Enter a quantity exceeding available stock (e.g. `999999`).
-5. Observe the dynamic hint card displayed below the quantity input:
-   - Level: `CAUTION`
-   - Message: `⚠️ The requested quantity exceeds available stock after pending orders...`
-6. Enter a valid small quantity (e.g. `5`).
-7. Observe the updated hint indicating stock coverage or historical context.
-8. Submit the request: Verify the request is created normally without any blocking.
+| # | Chart | Check |
+|---|-------|-------|
+| 1 | Requests by Status (donut) | Click slice → `/admin/requests?status=…` |
+| 2 | 7-Day Movement Volume (line) | Shows IN/OUT **counts** (not quantities). Tooltip shows exact count |
+| 3 | Stock Status Distribution (donut) | Click "Low" → `/admin/inventory?status=LOW` |
+| 4 | Workflow Bottlenecks (bar) | 5 stages shown |
+| 5 | Top 10 Materials (horizontal bar) | Shows movement count; label = `Material (unit)` |
+| 6 | All 6 KPI cards | Each links to correct filtered page |
+| 7 | Switch to Light mode | Charts recolor correctly (no hardcoded dark colors) |
 
-### 6.2 AI Reorder Suggestions (Admin / Manager)
-1. Log in as `admin` (`admin` / `5121472`) or `manager` (`manager` / `Manager123!`).
-2. Navigate to **AI Insights &rarr; Reorder Suggestions** (`/admin/ai/suggestions`).
-3. Verify the advisory banner is displayed.
-4. Verify materials below minimum stock appear with `CRITICAL` or `HIGH` priority.
-5. Confirm that units of measure are displayed accurately and no cross-unit arithmetic is performed.
-
-### 6.3 Demand Forecasting (Admin / Manager)
-1. Navigate to **AI Insights &rarr; Demand Forecast** (`/admin/ai/forecast`).
-2. Select an active material (e.g. `RM-STL-001`).
-3. Choose a forecast horizon (e.g. 14 or 30 days).
-4. Verify the rendered chart and prediction points with upper/lower statistical confidence bounds.
-5. Notice the advisory disclaimer banner on every prediction card.
-
-### 6.4 Anomaly Detection (Admin / Manager)
-1. Navigate to **AI Insights &rarr; Anomaly Detection** (`/admin/ai/anomalies`).
-2. Run an inventory audit scan.
-3. Review flagged materials (e.g. sudden spikes in OUT transactions, unusual frequency, or idle materials).
-4. Verify that each anomaly includes an explanation, severity rating, and advisory tag.
-
-### 6.5 Graceful Degradation / AI Service Offline Test
-1. Stop the FastAPI AI service (`taskkill` or stop uvicorn on port 8000).
-2. Attempt to create a new material request as `employee`: Notice request creation succeeds seamlessly.
-3. Access `/admin/ai/suggestions` as `admin`: Notice that instead of a crash or 500 error, an advisory fallback notice (`AI service is currently unavailable`) is cleanly displayed.
-4. Core gate confirmation and inventory transactions proceed without any impact.
+**Rule:** No chart shows cross-unit totals. Top Materials labels always include unit suffix.
 
 ---
 
-## 7. Invariant Verification & Disaster Recovery Drill (Phase 10)
+## MT-03 — Manager Dashboard Charts
 
-### 7.1 Automated Invariant Check
-Run the automated invariant verification script against the active database:
-```bash
-python scripts/backup_restore.py verify
-```
-Expected result:
-- Check 1 (Stock vs Ledger): Exactly 0 mismatched rows returned.
-- Check 2 (Non-negative Stock): 0 negative quantities.
-- Check 3 (Running Balance Continuity): 0 sequence breaks.
-- Check 4 (Request-Ledger Association): All ledger entries reference `COMPLETED` requests.
-- Check 5 (Trigger Immutability): `trg_inventory_transactions_immutable` is enabled.
+Login: `Manager` / `Manager123!`
 
-### 7.2 Disaster Recovery Backup & Restore Drill
-Run the complete end-to-end drill:
-```bash
-python scripts/backup_restore.py drill
-```
-Expected output:
-- Dumps database to compressed archive.
-- Restores cleanly into temporary drill database.
-- Runs all 5 invariant checks.
-- Cleans up temporary database and artifacts.
-- Exits with returncode 0 (`[PASS] BACKUP & RESTORE DRILL COMPLETED SUCCESSFULLY`).
+| # | Chart | Check |
+|---|-------|-------|
+| 1 | Approval Breakdown (donut) | Pending→`/manager/pending`; Approved→`/manager/history?action=APPROVED` |
+| 2 | 7-Day Movement (line) | Factory-wide IN/OUT counts |
+| 3 | Stock Alerts (bar) | Only visible if any alert count > 0 |
 
+---
 
+## MT-04 — Checker Dashboard Charts
+
+Login: `Checker` / `Checker123!`
+
+| # | Chart | Check |
+|---|-------|-------|
+| 1 | Today's Results (donut) | Accepted/Rejected/Pending. Click→history or pending |
+| 2 | Inspection Counts — Today (bar) | 3 bars with real data |
+
+---
+
+## MT-05 — Employee Dashboard Chart
+
+Login: `Employee` / `Employee123!`
+
+| # | Chart | Check |
+|---|-------|-------|
+| 1 | My Requests by Status (donut) | Click Draft → `/employee/requests?status=DRAFT` |
+| 2 | 6 KPI cards | All are clickable links |
+
+---
+
+## MT-06 — Gate Dashboard Charts
+
+Login: `gate` / `Gate123!`
+
+| # | Chart | Check |
+|---|-------|-------|
+| 1 | Today's Gate Activity (donut) | IN vs OUT confirmations |
+| 2 | Ready Queue vs Avg Time (bar) | Queue count and avg minutes |
+| 3 | Empty state | If no data: empty state shown (not crash) |
+| 4 | Workflow tabs | Still function independently |
+
+---
+
+## MT-07 — Navigation Link Audit
+
+For each role, every sidebar link opens a real page (not 404, not login redirect).
+
+### Admin (15 links)
+- [ ] `/admin` Dashboard
+- [ ] `/admin/reports` Reports & Analytics
+- [ ] `/admin/ai` AI Insights
+- [ ] `/admin/inventory` Inventory & Stock
+- [ ] `/admin/inventory/ledger` Global Ledger
+- [ ] `/admin/inventory/reconcile` Reconciliation
+- [ ] `/admin/materials` Materials
+- [ ] `/admin/categories` Categories
+- [ ] `/admin/units` Units of Measure
+- [ ] `/admin/suppliers` Suppliers
+- [ ] `/admin/vehicles` Vehicles
+- [ ] `/admin/drivers` Drivers
+- [ ] `/admin/requests` All Requests
+- [ ] `/admin/audit` Audit & Transactions
+- [ ] `/admin/notifications` Notifications
+
+### Employee (6 links)
+- [ ] `/employee` Dashboard
+- [ ] `/employee/stock` Stock Catalog
+- [ ] `/employee/requests/new?type=IN` New IN Request
+- [ ] `/employee/requests/new?type=OUT` New OUT Request
+- [ ] `/employee/requests` My Requests
+- [ ] `/employee/notifications` Notifications
+
+### Checker (5 links)
+- [ ] `/checker` Dashboard
+- [ ] `/checker/stock` Stock Levels
+- [ ] `/checker/pending` Pending Checks
+- [ ] `/checker/history` My Inspections
+- [ ] `/checker/notifications` Notifications
+
+### Manager (9 links)
+- [ ] `/manager` Dashboard
+- [ ] `/manager/reports` Reports & Analytics
+- [ ] `/admin/ai` AI Insights
+- [ ] `/manager/inventory` Inventory & Stock
+- [ ] `/manager/inventory/ledger` Global Ledger
+- [ ] `/manager/pending` Pending Approvals
+- [ ] `/manager/history` Approval History
+- [ ] `/manager/requests` All Requests
+- [ ] `/manager/notifications` Notifications
+
+### Gate (5 links) — `/gate/notifications` new in Phase 10.5
+- [ ] `/gate` Gate Dashboard
+- [ ] `/gate/stock` Stock Levels
+- [ ] `/gate/scan` Scan QR Code
+- [ ] `/gate/lookup` Manual Verification
+- [ ] `/gate/notifications` Notifications ← **new**
+
+**Check:** Notification bell in header always links to role page, never `href="#"`.
+
+---
+
+## MT-08 — QR Pass Print (Dark-on-White in Any Theme)
+
+1. Switch to Light mode
+2. Complete a gate confirmation → print QR pass
+3. **Expected:** Print preview = dark text on white background
+4. Switch to Dark mode, repeat
+5. **Expected:** Same — always dark-on-white
+
+---
+
+## MT-09 — Custom 404 Page
+
+1. Navigate to `http://localhost:3000/this-does-not-exist`
+2. **Expected:** Gradient "404", "Page Not Found", Go Home + Go Back buttons work
+
+---
+
+## MT-10 — Chart Loading and Error States
+
+1. Stop backend, navigate to any dashboard
+2. **Expected:** Animated loading skeleton (not crash)
+3. After timeout: "Could not load" error + "Try again" button
+4. Restart backend, click "Try again"
+5. **Expected:** Charts load successfully
+
+---
+
+## MT-11 — Responsive Layout
+
+| Width | Expected |
+|-------|---------|
+| 375px | Hamburger, charts full-width, 2-col KPI |
+| 768px | 2-col KPI, no sidebar |
+| 1280px | Sidebar + 3-col KPI, charts side by side |
+
+---
+
+## MT-12 — AI Service Graceful Degradation
+
+1. Stop AI service
+2. Navigate to `/admin/ai` — AI page shows error state, no crash
+3. Navigate to `/admin` — main dashboard loads normally
+
+---
+
+## Automated Test Summary
+
+| Suite | Command | Expected |
+|-------|---------|----------|
+| .NET backend | `dotnet test backend/tests/…` | 597/597 passed (591 + 6 new) |
+| Python AI | `cd ai-service && pytest -v` | 13/13 passed |
+| Next.js build | `cd frontend && npm run build` | 0 errors, 51 pages |
+| Playwright nav-crawler | `npx playwright test e2e/nav-crawler.spec.ts` | All pass |
+
+---
+
+*Phase 10.5 — Dashboard Charts, Navigation, Dark/Light Mode*

@@ -13,6 +13,8 @@ public partial class QrCode
 
     public bool IsActive { get; set; }
 
+    public string? TokenNonce { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public virtual MaterialRequest Request { get; set; } = null!;

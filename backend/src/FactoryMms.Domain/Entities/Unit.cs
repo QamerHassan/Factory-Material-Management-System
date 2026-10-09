@@ -11,6 +11,8 @@ public partial class Unit
 
     public string Abbreviation { get; set; } = null!;
 
+    public string UnitType { get; set; } = "COUNTED";
+
     public DateTime CreatedAt { get; set; }
 
     public virtual ICollection<Material> Materials { get; set; } = new List<Material>();

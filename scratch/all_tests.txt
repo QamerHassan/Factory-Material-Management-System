@@ -1,0 +1,650 @@
+Test run for F:\Users\Qamer Hassan\FactoryMaterialSystem\backend\tests\FactoryMms.Tests\bin\Debug\net8.0\FactoryMms.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+The following Tests are available:
+    FactoryMms.Tests.Integration.AuthControllerTests.DbHealth_ShouldReturn_Connected_WithAllTables
+    FactoryMms.Tests.Integration.AuthControllerTests.Roles_ShouldContain_FiveRequiredRoles
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithValidCredentials_ReturnsTokens
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithCaseInsensitiveAdminUsername_ReturnsTokens(usernameVariant: "admin")
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithCaseInsensitiveAdminUsername_ReturnsTokens(usernameVariant: "ADMIN")
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithCaseInsensitiveAdminUsername_ReturnsTokens(usernameVariant: "Admin")
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithOldAdminPassword_Returns401
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithEmailAddress_ReturnsTokens
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithWrongPassword_Returns401
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithNonExistentUser_Returns401
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_WithEmptyCredentials_Returns400
+    FactoryMms.Tests.Integration.AuthControllerTests.GetMe_WithValidToken_ReturnsCurrentUser
+    FactoryMms.Tests.Integration.AuthControllerTests.GetMe_WithoutToken_Returns401
+    FactoryMms.Tests.Integration.AuthControllerTests.RefreshToken_WithValidToken_ReturnsNewTokens
+    FactoryMms.Tests.Integration.AuthControllerTests.RefreshToken_WithInvalidToken_Returns401
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_EachRole_HasExpectedPermissions(username: "employee", password: "Employee123!", expectedRole: "EMPLOYEE", expectedPermission: "request.create")
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_EachRole_HasExpectedPermissions(username: "checker", password: "Checker123!", expectedRole: "CHECKER", expectedPermission: "check.perform")
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_EachRole_HasExpectedPermissions(username: "manager", password: "Manager123!", expectedRole: "MANAGER", expectedPermission: "approval.decide")
+    FactoryMms.Tests.Integration.AuthControllerTests.Login_EachRole_HasExpectedPermissions(username: "gate", password: "Gate123!", expectedRole: "GATE_OPERATOR", expectedPermission: "gate.confirm")
+    FactoryMms.Tests.Integration.AuthControllerTests.DbContext_CanQueryAllEntities_NoColumnMismatch
+    FactoryMms.Tests.Integration.PerishableExpiryAndStorageLifecycleTests.Receiving_RejectsAlreadyExpiredItems
+    FactoryMms.Tests.Integration.PerishableExpiryAndStorageLifecycleTests.Receiving_RejectsItemsBelowMinimumRemainingShelfLifePercent
+    FactoryMms.Tests.Integration.PerishableExpiryAndStorageLifecycleTests.ExpiryAlerts_At7_3_1Days_PlusExpiredInStockList
+    FactoryMms.Tests.Integration.PerishableExpiryAndStorageLifecycleTests.StorageLocation_ChosenAtReceivingAndStored
+    FactoryMms.Tests.Integration.PerishableExpiryAndStorageLifecycleTests.BatchExpiryJob_Idempotency_SecondRunChangesNothing_ManagersNotifiedOnce
+    FactoryMms.Tests.Integration.Phase10DashboardAggregationTests.DashboardSummary_Unauthenticated_Returns401
+    FactoryMms.Tests.Integration.Phase10DashboardAggregationTests.DashboardSummary_GateOperatorRole_Returns403
+    FactoryMms.Tests.Integration.Phase10DashboardAggregationTests.DashboardSummary_AdminAuth_ReturnsWellFormedResponse
+    FactoryMms.Tests.Integration.Phase10DashboardAggregationTests.DashboardSummary_ManagerAuth_ReturnsWellFormedResponse
+    FactoryMms.Tests.Integration.Phase10DashboardAggregationTests.DashboardSummary_Last7DaysActivity_DateFormatAndCountsNonNegative
+    FactoryMms.Tests.Integration.Phase10DashboardAggregationTests.DashboardSummary_TopMaterials_NoCrossUnitSums
+    FactoryMms.Tests.Integration.Phase10DashboardAggregationTests.DashboardSummary_StockCounts_ConsistentWithStockReport
+    FactoryMms.Tests.Integration.Phase10DashboardAggregationTests.DashboardSummary_CalledTwiceWithNoChanges_ReturnsIdenticalCounts
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_Draft_To_PendingCheck_IsLegal
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_PendingCheck_To_Checked_IsLegal
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_PendingCheck_To_RejectedCheck_IsLegal
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_PendingApproval_To_Approved_IsLegal
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_PendingApproval_To_RejectedApproval_IsLegal
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_ReadyForGate_To_Completed_IsLegal
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_Draft_Can_BeCancelled
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_Submit_NonDraft_Returns409
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_Check_NonPendingCheck_Returns404Or409
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_Approve_NonPendingApproval_Returns404Or409
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_Cancel_Completed_Returns409
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusTransition_EditDraft_AfterSubmit_Returns409
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.Concurrency_TwoSimultaneousSubmits_ExactlyOneSucceeds
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.Concurrency_TwoSimultaneousCheckerDecisions_ExactlyOneSucceeds
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.Concurrency_TwoSimultaneousApprovals_ExactlyOneSucceeds
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.ReferentialIntegrity_DeleteMaterial_WithExistingRequest_IsRejected
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.RequestNo_ParallelCreation_AllRequestsHaveUniqueNumbers
+    FactoryMms.Tests.Integration.Phase10Part2DataIntegrityTests.StatusHistory_FullWorkflow_RecordsEveryTransition
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.ListEndpoints_ResponseTime_P95_Under500ms(url: "/api/v1/materials?page=1&pageSize=20")
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.ListEndpoints_ResponseTime_P95_Under500ms(url: "/api/v1/requests?page=1&pageSize=20")
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.ListEndpoints_ResponseTime_P95_Under500ms(url: "/api/v1/inventory/stock?page=1&pageSize=20")
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.ListEndpoints_ResponseTime_P95_Under500ms(url: "/api/v1/audit-logs?page=1&pageSize=20")
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.Pagination_MaterialsList_EnforcesMaxPageSize
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.Pagination_AuditLogs_EnforcesMaxPageSize
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.Export_Stock_CompletesFast_AndReturnsStreamingCsv
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.Export_Movements_CompletesFast_AndReturnsStreamingCsv
+    FactoryMms.Tests.Integration.Phase10Part3PerformanceTests.Dashboard_Summary_Latency_Under500ms
+    FactoryMms.Tests.Integration.Phase10SecurityTests.SecurityHeaders_PresentOnAllResponses
+    FactoryMms.Tests.Integration.Phase10SecurityTests.SecurityHeaders_XssProtectionDisabled
+    FactoryMms.Tests.Integration.Phase10SecurityTests.LoginRateLimit_ExceedingThreshold_Returns429
+    FactoryMms.Tests.Integration.Phase10SecurityTests.LoginRateLimit_SuccessfulLoginClears_Counter
+    FactoryMms.Tests.Integration.Phase10SecurityTests.RefreshTokenReuse_RevokedToken_Returns401_AndInvalidatesAllSessions
+    FactoryMms.Tests.Integration.Phase10SecurityTests.FailedLogin_AuditLogEntry_IsWritten
+    FactoryMms.Tests.Integration.Phase10SecurityTests.RefreshTokenReuse_AuditLogEntry_IsWritten
+    FactoryMms.Tests.Integration.Phase10SecurityTests.Login_OversizedPassword_Returns400_NotCrash
+    FactoryMms.Tests.Integration.Phase10SecurityTests.Login_OversizedUsername_Returns400
+    FactoryMms.Tests.Integration.Phase10SecurityTests.UnauthenticatedRequests_ProtectedEndpoints_Return401
+    FactoryMms.Tests.Integration.Phase10SecurityTests.TamperedJwt_Returns401
+    FactoryMms.Tests.Integration.Phase10SecurityTests.Cors_ArbitraryOrigin_NotAllowed
+    FactoryMms.Tests.Integration.Phase10SecurityTests.Cors_AllowedFrontendOrigin_IsAccepted
+    FactoryMms.Tests.Integration.Phase10SecurityTests.RoleEndpointMatrix_EveryActionRequiresAuthentication_FailsIfLacksAuthAttribute
+    FactoryMms.Tests.Integration.Phase10SecurityTests.IdorProtection_EmployeeCannotAccessOrModifyAnotherEmployeesRequest
+    FactoryMms.Tests.Integration.Phase10SecurityTests.RateLimiting_Exports_Returns429WhenRateExceeded
+    FactoryMms.Tests.Integration.Phase10SecurityTests.RefreshToken_ConcurrentWithinGraceWindow_AllowsRotation
+    FactoryMms.Tests.Integration.Phase10SecurityTests.TokenInvalidation_Logout_InvalidatesAccessTokenImmediately
+    FactoryMms.Tests.Integration.Phase10SecurityTests.TokenInvalidation_PasswordChange_InvalidatesAccessTokenImmediately
+    FactoryMms.Tests.Integration.Phase10SecurityTests.TokenInvalidation_UserDeactivation_InvalidatesAccessTokenImmediately
+    FactoryMms.Tests.Integration.Phase10SecurityTests.PasswordPolicy_RejectsWeakPasswords(weakPassword: "short1!")
+    FactoryMms.Tests.Integration.Phase10SecurityTests.PasswordPolicy_RejectsWeakPasswords(weakPassword: "alllowercase123!")
+    FactoryMms.Tests.Integration.Phase10SecurityTests.PasswordPolicy_RejectsWeakPasswords(weakPassword: "ALLUPPERCASE123!")
+    FactoryMms.Tests.Integration.Phase10SecurityTests.PasswordPolicy_RejectsWeakPasswords(weakPassword: "NoDigitsAtAll!")
+    FactoryMms.Tests.Integration.Phase10SecurityTests.PasswordPolicy_RejectsWeakPasswords(weakPassword: "NoSpecialChars123")
+    FactoryMms.Tests.Integration.Phase10SecurityTests.GlobalException_CorrelationId_PresentInHeadersAndProblemDetails
+    FactoryMms.Tests.Integration.Phase10SecurityTests.AuditLog_MasksAllSensitiveFields_NeverStoresRawTokensOrSecrets
+    FactoryMms.Tests.Integration.Phase3RequestTests.CreateDraft_IN_ShouldSucceed_AndHaveRequestNo
+    FactoryMms.Tests.Integration.Phase3RequestTests.CreateDraft_OUT_ShouldSucceed_AndHaveRequestNo
+    FactoryMms.Tests.Integration.Phase3RequestTests.CreateDraft_DuplicateMaterial_ShouldReturn400
+    FactoryMms.Tests.Integration.Phase3RequestTests.Submit_IN_WithAllFields_ShouldMoveToPendingCheck
+    FactoryMms.Tests.Integration.Phase3RequestTests.Submit_ShouldInsert_QrCodeRow
+    FactoryMms.Tests.Integration.Phase3RequestTests.Submit_ShouldCreate_TwoStatusHistoryRows
+    FactoryMms.Tests.Integration.Phase3RequestTests.DoubleSubmit_ShouldReturn409
+    FactoryMms.Tests.Integration.Phase3RequestTests.EditAfterSubmit_ShouldReturn409
+    FactoryMms.Tests.Integration.Phase3RequestTests.Submit_IN_WithoutSupplier_ShouldReturn400
+    FactoryMms.Tests.Integration.Phase3RequestTests.Submit_OUT_WithoutDestination_ShouldReturn400
+    FactoryMms.Tests.Integration.Phase3RequestTests.Cancel_DraftByOwner_ShouldSucceed
+    FactoryMms.Tests.Integration.Phase3RequestTests.Cancel_WithoutReason_ShouldReturn400
+    FactoryMms.Tests.Integration.Phase3RequestTests.GetRequest_AsOtherEmployee_ShouldReturn404
+    FactoryMms.Tests.Integration.Phase3RequestTests.GetRequests_Unauthenticated_ShouldReturn401
+    FactoryMms.Tests.Integration.Phase3RequestTests.GetRequests_AsAdmin_ShouldSucceed
+    FactoryMms.Tests.Integration.Phase3RequestTests.GetSummary_ShouldReturnValidObject
+    FactoryMms.Tests.Integration.Phase3RequestTests.GetUnreadCount_ShouldReturnNonNegative
+    FactoryMms.Tests.Integration.Phase3RequestTests.Submit_ShouldCreateCheckerNotifications
+    FactoryMms.Tests.Integration.Phase3RequestTests.Submit_ShouldNotChangeInventoryStock
+    FactoryMms.Tests.Integration.Phase3RequestTests.ParallelCreateDrafts_ShouldHaveUniqueRequestNumbers
+    FactoryMms.Tests.Integration.Phase4CheckTests.AcceptInspection_ShouldMoveToPendingApproval_AndRecordInspectionAndHistory
+    FactoryMms.Tests.Integration.Phase4CheckTests.RejectInspection_ShouldRequireRemarks_AndMoveToRejectedCheck
+    FactoryMms.Tests.Integration.Phase4CheckTests.Check_NotPendingCheck_Returns409
+    FactoryMms.Tests.Integration.Phase4CheckTests.DoubleSubmit_Returns409
+    FactoryMms.Tests.Integration.Phase4CheckTests.SegregationOfDuties_CheckerCannotInspectOwnRequest
+    FactoryMms.Tests.Integration.Phase4CheckTests.Validation_MissingOrExtraItems_Returns400
+    FactoryMms.Tests.Integration.Phase4CheckTests.Validation_ActualAboveRequested_Returns400
+    FactoryMms.Tests.Integration.Phase4CheckTests.Validation_AcceptAllZero_Returns400
+    FactoryMms.Tests.Integration.Phase4CheckTests.StockAndTransactions_UnchangedAfterCheck
+    FactoryMms.Tests.Integration.Phase4CheckTests.RoleGuards_EnforcedOnCheckAndRequestEndpoints
+    FactoryMms.Tests.Integration.Phase4CheckTests.RequestDetail_ExposesInspectionData_ToOwnerAndManager
+    FactoryMms.Tests.Integration.Phase4CheckTests.CheckSummary_ReturnsValidMetrics
+    FactoryMms.Tests.Integration.Phase4CheckTests.Concurrency_TwoSimultaneousChecks_OneSucceeds_OneReturns409
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.GetPendingApprovals_ShouldReturnRequestsInPendingApproval
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.GetPendingApprovals_WithFilter_ShouldFilterByTypeAndSearch
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.GetApprovalDetail_ShouldReturnFullRequestWithInspectionAndVariance
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.ApproveRequest_ShouldAdvanceToReadyForGate_AndCreateTwoStatusHistories_AndApprovalHistory
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.RejectRequest_ShouldMoveToRejectedApproval_AndCreateStatusHistory_AndApprovalHistory
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.RejectRequest_WithoutRemarks_ShouldFailValidation
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.SegregationOfDuties_RequesterCannotApproveOwnRequest_ShouldReturnError
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.SegregationOfDuties_InspectorCannotApproveRequestTheyChecked_ShouldReturnError
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.Concurrency_OutdatedRowVersion_ShouldReturn409Conflict
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.DoubleDecide_AlreadyApprovedRequest_ShouldReturnError
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.EmployeeCannotAccessApprovalEndpoints_ShouldReturn403Forbidden
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.GetApprovalSummary_ShouldReturnPendingCountAndMetrics
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.GetApprovalHistory_ShouldReturnDecisionsMade
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.ApprovalCreatesNotifications_ForRequesterAndGateOperators
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.MaterialRequestGetById_IncludesApprovalDetails
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.StockAndInventoryTransactions_UnchangedAfterApproval
+    FactoryMms.Tests.Integration.Phase5ApprovalTests.FullChain_EmployeeCreateToReadyForGate_CompleteWorkflow
+    FactoryMms.Tests.Integration.Phase6GateTests.ConfirmIn_MovesStock_SetsCompleted_CreatesLedgerEntries_DeactivatesQr_NotifiesRequester
+    FactoryMms.Tests.Integration.Phase6GateTests.ConfirmOut_DecreasesStock_RecordsLedgerWithPositiveQuantityAndBeforeAfter
+    FactoryMms.Tests.Integration.Phase6GateTests.ConfirmOut_InsufficientStock_Returns409_AndRollsBackWithoutPartialMovement
+    FactoryMms.Tests.Integration.Phase6GateTests.Lookup_NormalizesInput_AndReturnsCorrectBlockReasons
+    FactoryMms.Tests.Integration.Phase6GateTests.Confirm_DoubleConfirm_Returns409
+    FactoryMms.Tests.Integration.Phase6GateTests.Confirm_StaleRowVersion_Returns409
+    FactoryMms.Tests.Integration.Phase6GateTests.Confirm_ParallelConfirmations_ExactlyOneSucceeds
+    FactoryMms.Tests.Integration.Phase6GateTests.Confirm_Validation_QuantityRulesEnforced
+    FactoryMms.Tests.Integration.Phase6GateTests.SegregationOfDuties_OperatorCannotConfirmOwnRequest
+    FactoryMms.Tests.Integration.Phase6GateTests.RoleGuards_NonGateRoles_Return403_UnauthReturns401
+    FactoryMms.Tests.Integration.Phase6GateTests.LedgerImmutabilityTrigger_BlocksUpdateAndDeleteOnInventoryTransactions
+    FactoryMms.Tests.Integration.Phase6GateTests.ConfirmOut_LowStockTriggersNotificationForManagersAndAdmins
+    FactoryMms.Tests.Integration.Phase6GateTests.GetRequestQrImage_ReturnsPngImage_DraftReturns404
+    FactoryMms.Tests.Integration.Phase6GateTests.FullChain_InThenOut_StockBalancesAndTransactionSumMatch
+    FactoryMms.Tests.Integration.Phase7InventoryTests.StockStatusHelper_BoundaryAndConsistency_ShouldComputeCorrectly
+    FactoryMms.Tests.Integration.Phase7InventoryTests.GetSummary_ShouldMatchDatabaseAndHaveNoCrossUnitSums
+    FactoryMms.Tests.Integration.Phase7InventoryTests.GetStock_FiltersSearchSortingPagination_AndPendingMovementsWork
+    FactoryMms.Tests.Integration.Phase7InventoryTests.GetMaterialDetail_ReturnsHeader_Last10Movements_And30DailyCounts
+    FactoryMms.Tests.Integration.Phase7InventoryTests.GetMaterialLedger_OpeningClosingBalances_RunningBalances_AndChainBreakDetection
+    FactoryMms.Tests.Integration.Phase7InventoryTests.GetGlobalTransactions_Filters_Pagination_PageSizeCap_DateValidation_UnitTotals
+    FactoryMms.Tests.Integration.Phase7InventoryTests.Reconcile_CleanAfterFullChain_AndDetectsTamperedBalanceWithoutModifyingData
+    FactoryMms.Tests.Integration.Phase7InventoryTests.Reconcile_RunsEndpoint_ShouldReturnRecentRuns
+    FactoryMms.Tests.Integration.Phase7InventoryTests.LedgerImmutabilityTrigger_BlocksUpdateAndDelete_AfterSeqAdded
+    FactoryMms.Tests.Integration.Phase7InventoryTests.Permissions_Matrix_Enforced
+    FactoryMms.Tests.Integration.Phase7InventoryTests.ReadOnlyGuarantee_GetEndpointsCauseNoDatabaseWrites
+    FactoryMms.Tests.Integration.Phase8ReportTests.AuditLogs_RoleGuards_AdminAllowed_OthersForbidden_Unauth401
+    FactoryMms.Tests.Integration.Phase8ReportTests.Reports_RoleGuards_AdminAndManagerAllowed_EmployeeForbidden
+    FactoryMms.Tests.Integration.Phase8ReportTests.Dashboard_Metrics_ProvideCountsWithoutCrossUnitSums
+    FactoryMms.Tests.Integration.Phase8ReportTests.CsvEscape_FormulaInjection_PrefixesSpecialCharsWithSingleQuote(input: "=1+1", expected: "'=1+1")
+    FactoryMms.Tests.Integration.Phase8ReportTests.CsvEscape_FormulaInjection_PrefixesSpecialCharsWithSingleQuote(input: "+12345", expected: "'+12345")
+    FactoryMms.Tests.Integration.Phase8ReportTests.CsvEscape_FormulaInjection_PrefixesSpecialCharsWithSingleQuote(input: "-cmd|' /C calc'!A0", expected: "'-cmd|' /C calc'!A0")
+    FactoryMms.Tests.Integration.Phase8ReportTests.CsvEscape_FormulaInjection_PrefixesSpecialCharsWithSingleQuote(input: "@SUM(A1:A10)", expected: "'@SUM(A1:A10)")
+    FactoryMms.Tests.Integration.Phase8ReportTests.CsvEscape_FormulaInjection_PrefixesSpecialCharsWithSingleQuote(input: "\tmalicious", expected: "'\tmalicious")
+    FactoryMms.Tests.Integration.Phase8ReportTests.CsvEscape_FormulaInjection_PrefixesSpecialCharsWithSingleQuote(input: "\rmalicious", expected: "\"'\rmalicious\"")
+    FactoryMms.Tests.Integration.Phase8ReportTests.CsvEscape_FormulaInjection_PrefixesSpecialCharsWithSingleQuote(input: "Safe Material Name", expected: "Safe Material Name")
+    FactoryMms.Tests.Integration.Phase8ReportTests.CsvEscape_FormulaInjection_PrefixesSpecialCharsWithSingleQuote(input: "Steel, Rolled", expected: "\"Steel, Rolled\"")
+    FactoryMms.Tests.Integration.Phase8ReportTests.Reports_CsvExports_ReturnValidCsvFile
+    FactoryMms.Tests.Integration.Phase8ReportTests.AuditLog_Masking_SensitiveFieldsAreMaskedInPayload
+    FactoryMms.Tests.Integration.Phase8ReportTests.StockStatus_Compute_ReturnsPhase7StatusConstants
+    FactoryMms.Tests.Integration.Phase8ReportTests.Notifications_UnreadCount_AndMarkAllAsRead_Succeeds
+    FactoryMms.Tests.Integration.Phase8ReportTests.Notifications_SingleMarkAsRead_Succeeds
+    FactoryMms.Tests.Integration.Phase8ReportTests.Notifications_Filter_AllAndUnread_ReturnsCorrectSets
+    FactoryMms.Tests.Integration.Phase8ReportTests.ReconcileRun_CreatesAuditLogEntry_VisibleInAdminAuditLogEndpoint
+    FactoryMms.Tests.Integration.Phase9AiTests.AiStatus_Returns200_WithValidAdvisoryContract
+    FactoryMms.Tests.Integration.Phase9AiTests.ReorderSuggestions_ReturnsEvaluations_DoesNotModifyStockOrTransactions
+    FactoryMms.Tests.Integration.Phase9AiTests.Anomalies_ReturnsStatisticalAnalysis_WithAdvisoryNotice
+    FactoryMms.Tests.Integration.Phase9AiTests.Forecast_ValidMaterial_ReturnsForecastPoints_InvalidMaterial_Returns404
+    FactoryMms.Tests.Integration.Phase9AiTests.RequestHint_ValidMaterial_ReturnsRecommendationWithoutWriting
+    FactoryMms.Tests.Integration.Phase9AiTests.AiEndpoints_Unauthenticated_Returns401
+    FactoryMms.Tests.Integration.Phase9AiTests.Employee_CannotAccessAiInsights_Returns403
+    FactoryMms.Tests.Integration.Phase9AiTests.GateOperator_CannotAccessAiEndpoints_Returns403
+    FactoryMms.Tests.Integration.Phase9AiTests.Checker_AllowedOnRequestHint_ForbiddenOnAiInsights
+    FactoryMms.Tests.Integration.Phase9AiTests.Manager_CanAccessAllAiEndpoints
+    FactoryMms.Tests.Integration.Phase9AiTests.ForecastList_Paginated_ReturnsPageOfForecasts
+    FactoryMms.Tests.Integration.Phase9AiTests.RequestHint_DerivesServerSideOnly_InvalidRequestIdReturns404
+    FactoryMms.Tests.Integration.Phase9AiTests.AiEndpoints_SnapshotTest_AllEndpointsDoNotModifyStockOrTransactions
+    FactoryMms.Tests.Integration.Phase9AiTests.AiServiceKey_ValidKeyReturns200_InvalidOrMissingKeyReturns401
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A1_PerishableIN_RequiresBatchNumberAndExpiryDate_AtGate
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A1_NonPerishableIN_AutoGeneratesBatchNumber_AndAssignsStorageLocation
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A2_AlreadyExpiredItem_RejectedAtGate
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A2_Below70PercentRemainingShelfLife_RejectedAtGate
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A3_BatchLifecycle_StatusTransitions
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A4_CheckerQualityChecklist_FailedPackaging_ForcesRejectOrQuarantine
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A4_Manager_ReleaseBatch_And_DisposeBatch_WithWastageLedger
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A5_BatchExpiryBackgroundService_MarksExpiredWithoutWritingOffStock
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A6_LowStockCalculation_ExcludesExpiredAndQuarantinedStock
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A7_GetMaterialBatches_ReturnsBatchListWithExpiryLocationAndStatus
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A8_SingleSourceOfTruth_NoQuantityRemainingPropertyOnMaterialBatch
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A9_LegacyOpening_DataMigration_BatchesAndTransactionsBackfilled
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.B_Reconciliation_DetectsTamperedBatchStockQuantity
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.B_Reconciliation_DetectsTamperedBatchLedgerContinuity_ChainBreak
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.C_OutDeduction_Concurrency_MaintainsStockConstraint
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.D_GetStockListAsync_ReturnsExpectedDataWithoutNPlusOneRegression
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A7_BatchExpiryBackgroundService_Emits7_3_1DayAlerts_AndIncludesInNotifications
+    FactoryMms.Tests.Integration.PhaseB1BatchAndQualityTests.A8_BatchExpiryBackgroundService_IsIdempotent_SecondRunProducesNoDuplicates
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.Item1_FEFO_Order_TiesBrokenByCreatedAt_NoExpiryLast_PartialAndMultiBatch
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_01_FEFO_AllocatesEarliestExpiryFirst_NoExpiryLast
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_02_ExpiredAndQuarantineBatches_NeverAllocated
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_03_ManagerOverride_AuditedInAuditLogs
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_04_ReleaseAllocations_DecrementsReserved_IdempotentOnRetry
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_05_GateConfirmOut_ConsumesAllocations_UpdatesStockAndLedger
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_06_GateConfirmOut_BlocksWhenBatchExpired_RevertsToPendingApproval
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_07_BatchExpirySweep_ReleasesActiveAllocations_RevertsReadyRequests
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.Item8_Reconciliation_DetectsReservedMismatchActiveAllocations_And_ExcessOverQuantity
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_08_Reconciliation_DetectsReservationExcessAndDrift
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_09_GateLookup_ShowsAllocatedBatchesWithDatesAndExpiry
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_10_CheckConstraint_ViolatingReservedOrQuantityThrowsDbUpdateException
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_11_ManagerCancel_ReadyForGate_ReleasesReservations
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_12_RequestExpiryJob_ReleasesReservations
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_13_GateVarianceRevert_ReleasesReservations
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_14_RejectionAfterApproval_ReleasesReservations
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_15_IdempotentRelease_DoubleCallDoesNotOverRelease
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_16_ConcurrentApprovals_TotalReservedNeverExceedsAvailable
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_17_ReApproval_AfterVarianceRevert_AllocatesFromScratch
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_18_Reconciliation_DetectsReservedQuantityDriftVsActiveAllocations
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_19_LowStockCalculation_ExcludesReservedExpiredAndQuarantined
+    FactoryMms.Tests.Integration.PhaseB2FEFOReservationTests.B2_20_GateConfirm_ExpiredAllocatedBatch_Returns409ThroughApi
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.SwaggerJson_ShouldReturn_200_And_ContainBearerScheme
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.Root_ShouldRedirect_ToSwagger_InDevelopment
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.MasterData_Unauthenticated_ShouldReturn_401
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.MasterData_WriteByNonAdmin_ShouldReturn_403
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.Category_CRUD_And_Validation_ShouldWork
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.Unit_CRUD_And_DuplicateAbbr_ShouldReturn_409
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.Material_Create_ShouldCreate_ZeroStock_And_AuditRow
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.Supplier_Vehicle_Driver_CRUD_ShouldWork
+    FactoryMms.Tests.Integration.SwaggerAndMasterDataTests.Lookups_AllEndpoints_ShouldReturn_200_WithData
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_Anonymous_ReturnsUnauthorized
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_NonAdminRoles_ReturnForbidden(username: "employee", password: "Employee123!")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_NonAdminRoles_ReturnForbidden(username: "checker", password: "Checker123!")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_NonAdminRoles_ReturnForbidden(username: "manager", password: "Manager123!")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_NonAdminRoles_ReturnForbidden(username: "gate", password: "Gate123!")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithInvalidOrEscalatedRole_ReturnsBadRequest(invalidRole: "SUPERADMIN")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithInvalidOrEscalatedRole_ReturnsBadRequest(invalidRole: "ROOT")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithInvalidOrEscalatedRole_ReturnsBadRequest(invalidRole: "SYSTEM")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithInvalidOrEscalatedRole_ReturnsBadRequest(invalidRole: "SECURITY_AUDITOR")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithWeakPassword_ReturnsBadRequest(weakPassword: "short1!")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithWeakPassword_ReturnsBadRequest(weakPassword: "alllowercase123!")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithWeakPassword_ReturnsBadRequest(weakPassword: "ALLUPPERCASE123!")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithWeakPassword_ReturnsBadRequest(weakPassword: "NoDigitsAtAll!")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithWeakPassword_ReturnsBadRequest(weakPassword: "NoSpecialChars123")
+    FactoryMms.Tests.Integration.UserManagementSecurityTests.CreateUser_AdminWithValidPayload_ReturnsCreated
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "SUBMIT", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "DRAFT", action: "CANCEL", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "SUBMITTED", action: "CANCEL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_CHECK", action: "CANCEL", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CHECKED", action: "CANCEL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "APPROVE", role: "MANAGER", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "APPROVE", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "PENDING_APPROVAL", action: "CANCEL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "APPROVED", action: "CANCEL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "READY_FOR_GATE", action: "CANCEL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "COMPLETED", action: "CANCEL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_CHECK", action: "CANCEL", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "REJECTED_APPROVAL", action: "CANCEL", role: "ADMIN", expectedAllowed: True)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "SUBMIT", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "SUBMIT", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "SUBMIT", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "SUBMIT", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "SUBMIT", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "PERFORM_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "PERFORM_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "PERFORM_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "PERFORM_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "PERFORM_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_CHECK", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_CHECK", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_CHECK", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_CHECK", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_CHECK", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "APPROVE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "APPROVE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "APPROVE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "APPROVE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "APPROVE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_APPROVAL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_APPROVAL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_APPROVAL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_APPROVAL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "REJECT_APPROVAL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CONFIRM_GATE", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CONFIRM_GATE", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CONFIRM_GATE", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CONFIRM_GATE", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CONFIRM_GATE", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CANCEL", role: "EMPLOYEE", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CANCEL", role: "CHECKER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CANCEL", role: "MANAGER", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CANCEL", role: "GATE_OPERATOR", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusTransitionMatrix_ExhaustiveCombinations_EnforcesMasterSpecRules(status: "CANCELLED", action: "CANCEL", role: "ADMIN", expectedAllowed: False)
+    FactoryMms.Tests.Integration.WorkflowTransitionMatrixTests.StatusEnum_ContainsAllElevenMasterSpecStatuses
+    FactoryMms.Tests.Integration.ZZZ_SystemWideIntegrityTests.SystemWide_ChainContinuity_AllBatches_NoChainBreak
+    FactoryMms.Tests.Integration.ZZZ_SystemWideIntegrityTests.SystemWide_PerBatchBalance_LedgerMatchesStock

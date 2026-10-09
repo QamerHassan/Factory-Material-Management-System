@@ -156,4 +156,64 @@ public class InventoryController : ControllerBase
         var result = await _inventoryService.GetReconcileRunsAsync();
         return Ok(ApiResponse<List<ReconcileRunDto>>.Ok(result));
     }
+
+    /// <summary>
+    /// List batches that are currently expired in stock.
+    /// </summary>
+    [HttpGet("batches/expired")]
+    [Authorize(Policy = "CanViewStock")]
+    [ProducesResponseType(typeof(ApiResponse<List<MaterialBatchDto>>), 200)]
+    public async Task<IActionResult> GetExpiredBatches()
+    {
+        var result = await _inventoryService.GetExpiredBatchesAsync();
+        return Ok(ApiResponse<List<MaterialBatchDto>>.Ok(result));
+    }
+
+    /// <summary>
+    /// List batches expiring within the specified days (default 7).
+    /// </summary>
+    [HttpGet("batches/expiring")]
+    [Authorize(Policy = "CanViewStock")]
+    [ProducesResponseType(typeof(ApiResponse<List<MaterialBatchDto>>), 200)]
+    public async Task<IActionResult> GetExpiringBatches([FromQuery] int days = 7)
+    {
+        var result = await _inventoryService.GetExpiringBatchesAsync(days);
+        return Ok(ApiResponse<List<MaterialBatchDto>>.Ok(result));
+    }
+
+    /// <summary>
+    /// List all batches for a specific material.
+    /// </summary>
+    [HttpGet("materials/{materialId:guid}/batches")]
+    [Authorize(Policy = "CanViewStock")]
+    [ProducesResponseType(typeof(ApiResponse<List<MaterialBatchDto>>), 200)]
+    public async Task<IActionResult> GetMaterialBatches(Guid materialId)
+    {
+        var result = await _inventoryService.GetMaterialBatchesAsync(materialId);
+        return Ok(ApiResponse<List<MaterialBatchDto>>.Ok(result));
+    }
+
+    /// <summary>
+    /// Release a batch from QUARANTINE to AVAILABLE (Manager/Admin only).
+    /// </summary>
+    [HttpPost("batches/{id:guid}/release")]
+    [Authorize(Roles = "MANAGER,ADMIN")]
+    [ProducesResponseType(typeof(ApiResponse<MaterialBatchDto>), 200)]
+    public async Task<IActionResult> ReleaseBatch(Guid id, [FromBody] ReleaseBatchDto? dto)
+    {
+        var result = await _inventoryService.ReleaseBatchAsync(id, CurrentUserId, ClientIp);
+        return Ok(ApiResponse<MaterialBatchDto>.Ok(result, "Batch successfully released from QUARANTINE to AVAILABLE."));
+    }
+
+    /// <summary>
+    /// Dispose stock from a batch, creating a WASTAGE inventory transaction (Manager/Admin only).
+    /// </summary>
+    [HttpPost("batches/{id:guid}/dispose")]
+    [Authorize(Roles = "MANAGER,ADMIN")]
+    [ProducesResponseType(typeof(ApiResponse<MaterialBatchDto>), 200)]
+    public async Task<IActionResult> DisposeBatch(Guid id, [FromBody] DisposeBatchDto dto)
+    {
+        var result = await _inventoryService.DisposeBatchAsync(id, dto.Quantity, dto.Reason, CurrentUserId, ClientIp);
+        return Ok(ApiResponse<MaterialBatchDto>.Ok(result, "Batch stock successfully disposed with WASTAGE transaction logged."));
+    }
 }

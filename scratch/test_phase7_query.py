@@ -1,6 +1,7 @@
+import os
 import psycopg2
 
-conn = psycopg2.connect(host='localhost', port=5432, dbname='FactoryManagementSystem', user='postgres', password='8ETj7@Zv')
+conn = psycopg2.connect(host='localhost', port=5432, dbname='FactoryManagementSystem', user='postgres', password=os.getenv('DB_PASSWORD'))
 cur = conn.cursor()
 cur.execute("""
     SELECT count(*)

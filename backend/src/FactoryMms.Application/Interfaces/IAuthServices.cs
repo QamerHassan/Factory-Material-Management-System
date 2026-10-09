@@ -26,4 +26,6 @@ public interface IAuthService
     Task LogoutAsync(Guid userId, string? refreshToken);
     Task<UserDto> GetCurrentUserAsync(Guid userId);
     Task ChangePasswordAsync(Guid userId, ChangePasswordRequestDto dto);
+    Task<UserDto> CreateUserAsync(CreateUserDto dto, Guid adminUserId);
 }
+

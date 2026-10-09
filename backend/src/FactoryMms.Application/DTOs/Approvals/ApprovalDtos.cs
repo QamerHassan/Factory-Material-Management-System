@@ -63,6 +63,8 @@ public class ApprovalDetailDto
     public string? VehicleNumber { get; set; }
     public string? DriverName { get; set; }
     public string? Reason { get; set; }
+    public string? GateVarianceRemarks { get; set; }
+    public DateTime? ExpiresAt { get; set; }
     public int RowVersion { get; set; }
     public bool HasVariance { get; set; }
     public decimal TotalVarianceQty { get; set; }
@@ -77,6 +79,7 @@ public class SubmitApprovalDto
     public string Action { get; set; } = ""; // APPROVED | REJECTED
     public string? Remarks { get; set; }
     public int RowVersion { get; set; }
+    public string? OverrideReason { get; set; }
 }
 
 public class ApprovalHistoryItemDto

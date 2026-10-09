@@ -41,7 +41,6 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
 
     public Phase6GateTests(WebApplicationFactory<Program> factory)
     {
-        Environment.SetEnvironmentVariable("DB_PASSWORD",  "8ETj7@Zv");
         Environment.SetEnvironmentVariable("JWT_SECRET",   "super_secret_jwt_key_factory_material_tracking_system_2026_secure!");
         Environment.SetEnvironmentVariable("SWAGGER_ENABLED", "true");
 
@@ -91,7 +90,8 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
                    ?? throw new Exception("No active vehicle found.");
         var drv  = await db.Drivers.FirstOrDefaultAsync(d => d.IsActive)
                    ?? throw new Exception("No active driver found.");
-        var mat  = await db.Materials.FirstOrDefaultAsync(m => m.IsActive)
+        var mat  = await db.Materials.FirstOrDefaultAsync(m => m.IsActive && !m.IsPerishable)
+                   ?? await db.Materials.FirstOrDefaultAsync(m => m.IsActive)
                    ?? throw new Exception("No active material found.");
 
         return (supp.Id, veh.Id, drv.Id, mat.Id);
@@ -173,7 +173,7 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
         using var scope1 = _factory.Services.CreateScope();
         var db1 = scope1.ServiceProvider.GetRequiredService<AppDbContext>();
         var matId = req.Items[0].MaterialId;
-        var stockBefore = (await db1.InventoryStocks.FirstAsync(s => s.MaterialId == matId)).Quantity;
+        var stockBefore = await db1.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
         var txCountBefore = await db1.InventoryTransactions.CountAsync();
 
         var confirmPayload = new ConfirmGateDto
@@ -204,7 +204,7 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
         // Verify DB state
         using var scope2 = _factory.Services.CreateScope();
         var db2 = scope2.ServiceProvider.GetRequiredService<AppDbContext>();
-        var stockAfter = (await db2.InventoryStocks.FirstAsync(s => s.MaterialId == matId)).Quantity;
+        var stockAfter = await db2.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
         stockAfter.Should().Be(stockBefore + 25m);
 
         var updatedReq = await db2.MaterialRequests.Include(r => r.GateTransaction).Include(r => r.QrCode).FirstAsync(r => r.Id == req.Id);
@@ -221,8 +221,12 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
         newTx.Should().HaveCount(1);
         newTx[0].Quantity.Should().Be(25m); // Always positive!
         newTx[0].TransactionType.Should().Be("IN");
-        newTx[0].QuantityBefore.Should().Be(stockBefore);
-        newTx[0].QuantityAfter.Should().Be(stockBefore + 25m);
+        // B1: QuantityBefore/After are per-batch, not material-level.
+        // A fresh IN creates a new batch so it starts from 0.
+        newTx[0].QuantityBefore.Should().Be(0m);
+        newTx[0].QuantityAfter.Should().Be(25m);
+        // The difference must still equal the confirmed quantity
+        (newTx[0].QuantityAfter - newTx[0].QuantityBefore).Should().Be(25m);
 
         // Requester notification
         var notification = await db2.Notifications
@@ -236,25 +240,48 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task ConfirmOut_DecreasesStock_RecordsLedgerWithPositiveQuantityAndBeforeAfter()
     {
-        // First ensure enough stock exists by doing an IN
-        var inReq = await CreateAndAdvanceToReadyForGateAsync("IN", 50m, 50m);
+        // Create an isolated material so its batch and stock are completely controlled
+        var isolatedCode = $"MAT-OUT-{Guid.NewGuid():N}"[..18];
+        Guid matId;
+        using (var setupScope = _factory.Services.CreateScope())
+        {
+            var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var cat = await setupDb.MaterialCategories.FirstAsync(c => c.IsActive);
+            var unit = await setupDb.Units.FirstAsync();
+            var mat = new Material
+            {
+                Id = Guid.NewGuid(),
+                MaterialCode = isolatedCode,
+                Name = $"Out Test Material {isolatedCode}",
+                CategoryId = cat.Id,
+                UnitId = unit.Id,
+                MinimumStock = 10m,
+                IsActive = true
+            };
+            setupDb.Materials.Add(mat);
+            await setupDb.SaveChangesAsync();
+            matId = mat.Id;
+        }
+
+        // First ensure enough stock exists by doing an IN of 50 units for this material
+        var inReq = await CreateAndAdvanceToReadyForGateAsync("IN", 50m, 50m, matId);
         var gateClient = await AuthClientAsync(GateUser, GatePass);
-        await gateClient.PostAsync("/api/v1/gate/confirm", Json(new ConfirmGateDto
+        var inResp = await gateClient.PostAsync("/api/v1/gate/confirm", Json(new ConfirmGateDto
         {
             RequestNo = inReq.RequestNo,
             RowVersion = inReq.RowVersion,
             ScanMethod = "QR",
             Items = new List<ConfirmGateItemDto> { new() { RequestItemId = inReq.Items[0].Id, ConfirmedQuantity = 50m } }
         }));
+        inResp.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var matId = inReq.Items[0].MaterialId;
-
-        // Now create OUT request for 15 units
+        // Now create OUT request for 15 units of this material
         var outReq = await CreateAndAdvanceToReadyForGateAsync("OUT", 15m, 15m, matId);
 
         using var scope1 = _factory.Services.CreateScope();
         var db1 = scope1.ServiceProvider.GetRequiredService<AppDbContext>();
-        var stockBefore = (await db1.InventoryStocks.FirstAsync(s => s.MaterialId == matId)).Quantity;
+        var stockBefore = await db1.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
+        stockBefore.Should().Be(50m);
 
         var confirmPayload = new ConfirmGateDto
         {
@@ -275,17 +302,19 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
 
         using var scope2 = _factory.Services.CreateScope();
         var db2 = scope2.ServiceProvider.GetRequiredService<AppDbContext>();
-        var stockAfter = (await db2.InventoryStocks.FirstAsync(s => s.MaterialId == matId)).Quantity;
-        stockAfter.Should().Be(stockBefore - 15m);
+        var stockAfter = await db2.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
+        stockAfter.Should().Be(35m);
 
         var invTx = await db2.InventoryTransactions.FirstAsync(t => t.RequestId == outReq.Id);
         invTx.Quantity.Should().Be(15m); // Always positive!
         invTx.TransactionType.Should().Be("OUT");
-        invTx.QuantityBefore.Should().Be(stockBefore);
-        invTx.QuantityAfter.Should().Be(stockBefore - 15m);
+        // B1: QuantityBefore/After are exact per-batch values (batch was created with exactly 50 units)
+        invTx.QuantityBefore.Should().Be(50m, "the batch had exactly 50 units before OUT");
+        invTx.QuantityAfter.Should().Be(35m, "the batch balance must be exactly before - 15 = 35");
+        invTx.QuantityAfter.Should().Be(invTx.QuantityBefore - 15m);
     }
 
-    // ── 3. OUT with insufficient stock -> 409 INSUFFICIENT_STOCK with NO partial changes ──
+    // ── 3. OUT with insufficient stock → approval fails 409 INSUFFICIENT_STOCK, atomically, no partial changes ──
     [Fact]
     public async Task ConfirmOut_InsufficientStock_Returns409_AndRollsBackWithoutPartialMovement()
     {
@@ -293,7 +322,7 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
         var db1 = scope1.ServiceProvider.GetRequiredService<AppDbContext>();
         var (suppId, vehId, drvId, mat1Id) = await GetMasterIdsAsync();
         var materials = await db1.Materials.Where(m => m.IsActive).Take(2).ToListAsync();
-        materials.Should().HaveCountGreaterOrEqualTo(2);
+        materials.Should().HaveCount(2);
         var mat2Id = materials[1].Id;
 
         // Ensure mat1 has ample stock via legitimate gate IN
@@ -307,8 +336,9 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
             Items = new List<ConfirmGateItemDto> { new() { RequestItemId = preInReq.Items[0].Id, ConfirmedQuantity = 50m } }
         }));
 
-        var stock1Before = (await db1.InventoryStocks.FirstAsync(s => s.MaterialId == mat1Id)).Quantity;
-        var stock2Before = (await db1.InventoryStocks.FirstAsync(s => s.MaterialId == mat2Id)).Quantity;
+        var stock1Before = await db1.InventoryStocks.Where(s => s.MaterialId == mat1Id).SumAsync(s => s.Quantity);
+        var stock2Before = await db1.InventoryStocks.Where(s => s.MaterialId == mat2Id).SumAsync(s => s.Quantity);
+        var reserved1Before = await db1.InventoryStocks.Where(s => s.MaterialId == mat1Id).SumAsync(s => s.ReservedQuantity);
         var mat2ExcessQty = stock2Before + 50m; // Guaranteed to exceed available stock
 
         var empClient = await AuthClientAsync(EmployeeUser, EmployeePass);
@@ -350,6 +380,7 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
         checkResp.StatusCode.Should().Be(HttpStatusCode.OK);
         req = (await ParseAsync<MaterialRequestDto>(checkResp))!;
 
+        // ── Approval must fail 409 INSUFFICIENT_STOCK — FEFO cannot allocate mat2 ──
         var mgrClient = await AuthClientAsync(ManagerUser, ManagerPass);
         var approveResp = await mgrClient.PostAsync($"/api/v1/approvals/{req.Id}/decide", Json(new SubmitApprovalDto
         {
@@ -357,42 +388,36 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
             Remarks = "Approved",
             RowVersion = req.RowVersion
         }));
-        approveResp.StatusCode.Should().Be(HttpStatusCode.OK);
-        req = (await ParseAsync<MaterialRequestDto>(approveResp))!;
-        req.Status.Should().Be(RequestStatus.ReadyForGate);
-
-        var gateClient = await AuthClientAsync(GateUser, GatePass);
-        var confirmPayload = new ConfirmGateDto
-        {
-            RequestNo = req.RequestNo,
-            RowVersion = req.RowVersion,
-            ScanMethod = "QR",
-            Items = new List<ConfirmGateItemDto>
-            {
-                new() { RequestItemId = item1.Id, ConfirmedQuantity = 10m },
-                new() { RequestItemId = item2.Id, ConfirmedQuantity = mat2ExcessQty }
-            }
-        };
-
-        var confirmResp = await gateClient.PostAsync("/api/v1/gate/confirm", Json(confirmPayload));
-        confirmResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
-
-        var errBody = await confirmResp.Content.ReadAsStringAsync();
+        approveResp.StatusCode.Should().Be(HttpStatusCode.Conflict);    // 409
+        var errBody = await approveResp.Content.ReadAsStringAsync();
         errBody.Should().Contain("INSUFFICIENT_STOCK");
 
-        // Verify NO partial movement: stock1 untouched, stock2 untouched, status still READY_FOR_GATE
+        // ── Verify full atomicity: nothing changed ──
         using var scope2 = _factory.Services.CreateScope();
         var db2 = scope2.ServiceProvider.GetRequiredService<AppDbContext>();
-        var recheckStock1 = (await db2.InventoryStocks.FirstAsync(s => s.MaterialId == mat1Id)).Quantity;
-        var recheckStock2 = (await db2.InventoryStocks.FirstAsync(s => s.MaterialId == mat2Id)).Quantity;
+
+        // Request is still in PendingApproval — the status transition was rolled back
+        var recheckReq = await db2.MaterialRequests.FirstAsync(r => r.Id == req.Id);
+        recheckReq.Status.Should().Be(RequestStatus.PendingApproval);
+
+        // No allocations were created for either item
+        var allocs = await db2.RequestItemBatchAllocations
+            .Where(a => a.RequestItem.RequestId == req.Id).ToListAsync();
+        allocs.Should().BeEmpty("FEFO allocation must be atomic — partial allocation must not persist");
+
+        // No inventory transactions written
+        var txs = await db2.InventoryTransactions.Where(t => t.RequestId == req.Id).ToListAsync();
+        txs.Should().BeEmpty();
+
+        // Stock is unchanged for both materials
+        var recheckStock1 = await db2.InventoryStocks.Where(s => s.MaterialId == mat1Id).SumAsync(s => s.Quantity);
+        var recheckStock2 = await db2.InventoryStocks.Where(s => s.MaterialId == mat2Id).SumAsync(s => s.Quantity);
         recheckStock1.Should().Be(stock1Before);
         recheckStock2.Should().Be(stock2Before);
 
-        var recheckReq = await db2.MaterialRequests.FirstAsync(r => r.Id == req.Id);
-        recheckReq.Status.Should().Be(RequestStatus.ReadyForGate);
-
-        var txs = await db2.InventoryTransactions.Where(t => t.RequestId == req.Id).ToListAsync();
-        txs.Should().BeEmpty();
+        // ReservedQuantity was not incremented
+        var reservedMat1 = await db2.InventoryStocks.Where(s => s.MaterialId == mat1Id).SumAsync(s => s.ReservedQuantity);
+        reservedMat1.Should().Be(reserved1Before, "mat1 reservation must not increase when mat2 allocation fails");
     }
 
     // ── 4. Lookup: normalization, 404 on unknown, correct block reasons ──
@@ -498,7 +523,7 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
     {
         var req = await CreateAndAdvanceToReadyForGateAsync("IN", 20m, 20m);
         var gateClient1 = await AuthClientAsync(GateUser, GatePass);
-        var gateClient2 = await AuthClientAsync(AdminUser, AdminPass); // Admin also has gate.confirm
+        var gateClient2 = await AuthClientAsync("gate2", "Gate2User123!");
 
         var payload = new ConfirmGateDto
         {
@@ -584,23 +609,23 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task SegregationOfDuties_OperatorCannotConfirmOwnRequest()
     {
-        // Admin creates a request
-        var adminClient = await AuthClientAsync(AdminUser, AdminPass);
+        // testops has request.create and gate.confirm
+        var testOpsClient = await AuthClientAsync("testops", "TestOps123!");
         var (suppId, vehId, drvId, matId) = await GetMasterIdsAsync();
 
-        var createResp = await adminClient.PostAsync("/api/v1/requests", Json(new CreateRequestDto
+        var createResp = await testOpsClient.PostAsync("/api/v1/requests", Json(new CreateRequestDto
         {
             RequestType = "IN",
             SupplierId = suppId,
             VehicleId = vehId,
             DriverId = drvId,
-            Reason = "Admin self request test",
+            Reason = "TestOps self request test",
             Items = new List<RequestItemInputDto> { new() { MaterialId = matId, RequestedQuantity = 10m } }
         }));
         createResp.StatusCode.Should().Be(HttpStatusCode.Created);
         var req = (await ParseAsync<MaterialRequestDto>(createResp))!;
 
-        await adminClient.PostAsync($"/api/v1/requests/{req.Id}/submit", null);
+        await testOpsClient.PostAsync($"/api/v1/requests/{req.Id}/submit", null);
 
         var checkerClient = await AuthClientAsync(CheckerUser, CheckerPass);
         await checkerClient.PostAsync($"/api/v1/checks/{req.Id}", Json(new SubmitInspectionDto
@@ -618,8 +643,8 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
             RowVersion = 2
         }));
 
-        // Admin tries to confirm their own request -> 403 Forbidden
-        var confirmResp = await adminClient.PostAsync("/api/v1/gate/confirm", Json(new ConfirmGateDto
+        // testops tries to confirm their own request -> 403 Forbidden (Segregation of duties)
+        var confirmResp = await testOpsClient.PostAsync("/api/v1/gate/confirm", Json(new ConfirmGateDto
         {
             RequestNo = req.RequestNo,
             RowVersion = 3,
@@ -686,35 +711,67 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task ConfirmOut_LowStockTriggersNotificationForManagersAndAdmins()
     {
-        using var scope1 = _factory.Services.CreateScope();
-        var db1 = scope1.ServiceProvider.GetRequiredService<AppDbContext>();
-        var (suppId, vehId, drvId, matId) = await GetMasterIdsAsync();
-        var mat = await db1.Materials.FirstAsync(m => m.Id == matId);
-        var stock = await db1.InventoryStocks.FirstAsync(s => s.MaterialId == matId);
-        mat.MinimumStock = stock.Quantity - 10m;
-        if (mat.MaximumStock.HasValue && mat.MaximumStock.Value < mat.MinimumStock)
+        // Create an isolated material with its own batch to ensure completely deterministic stock
+        var isolatedCode = $"MAT-LS-{Guid.NewGuid():N}"[..18];
+        Guid matId;
+        using (var setupScope = _factory.Services.CreateScope())
         {
-            mat.MaximumStock = mat.MinimumStock + 1000m;
+            var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var cat = await setupDb.MaterialCategories.FirstAsync(c => c.IsActive);
+            var unit = await setupDb.Units.FirstAsync();
+            var mat = new Material
+            {
+                Id = Guid.NewGuid(),
+                MaterialCode = isolatedCode,
+                Name = $"Low Stock Material {isolatedCode}",
+                CategoryId = cat.Id,
+                UnitId = unit.Id,
+                MinimumStock = 30m, // Alert threshold
+                IsActive = true
+            };
+            setupDb.Materials.Add(mat);
+            await setupDb.SaveChangesAsync();
+            matId = mat.Id;
         }
-        await db1.SaveChangesAsync();
 
-        // Create OUT for 20 units -> drops stock to stock.Quantity - 20m, which is below MinimumStock
-        var outReq = await CreateAndAdvanceToReadyForGateAsync("OUT", 20m, 20m, matId);
+        // In 50 units (batch created with exactly 50 units)
+        var inReq = await CreateAndAdvanceToReadyForGateAsync("IN", 50m, 50m, matId);
         var gateClient = await AuthClientAsync(GateUser, GatePass);
+        var inResp = await gateClient.PostAsync("/api/v1/gate/confirm", Json(new ConfirmGateDto
+        {
+            RequestNo = inReq.RequestNo,
+            RowVersion = inReq.RowVersion,
+            ScanMethod = "QR",
+            Items = new List<ConfirmGateItemDto> { new() { RequestItemId = inReq.Items[0].Id, ConfirmedQuantity = 50m } }
+        }));
+        inResp.StatusCode.Should().Be(HttpStatusCode.OK);
 
+        // Verify stock is exactly 50 before OUT
+        using (var checkScope1 = _factory.Services.CreateScope())
+        {
+            var checkDb1 = checkScope1.ServiceProvider.GetRequiredService<AppDbContext>();
+            var stockBefore = await checkDb1.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
+            stockBefore.Should().Be(50m);
+        }
+
+        // Create OUT for 25 units -> drops stock from 50m to exactly 25m, which is strictly below MinimumStock (30m)
+        var outReq = await CreateAndAdvanceToReadyForGateAsync("OUT", 25m, 25m, matId);
         var confirmResp = await gateClient.PostAsync("/api/v1/gate/confirm", Json(new ConfirmGateDto
         {
             RequestNo = outReq.RequestNo,
             RowVersion = outReq.RowVersion,
             ScanMethod = "QR",
-            Items = new List<ConfirmGateItemDto> { new() { RequestItemId = outReq.Items[0].Id, ConfirmedQuantity = 20m } }
+            Items = new List<ConfirmGateItemDto> { new() { RequestItemId = outReq.Items[0].Id, ConfirmedQuantity = 25m } }
         }));
         confirmResp.StatusCode.Should().Be(HttpStatusCode.OK);
 
         using var scope2 = _factory.Services.CreateScope();
         var db2 = scope2.ServiceProvider.GetRequiredService<AppDbContext>();
+        var stockAfter = await db2.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
+        stockAfter.Should().Be(25m);
+
         var lowStockAlerts = await db2.Notifications
-            .Where(n => n.NotificationType == "LOW_STOCK_ALERT")
+            .Where(n => n.NotificationType == "LOW_STOCK_ALERT" && n.Message.Contains(isolatedCode))
             .ToListAsync();
         lowStockAlerts.Should().NotBeEmpty();
     }
@@ -767,11 +824,8 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
         var db1 = scope1.ServiceProvider.GetRequiredService<AppDbContext>();
         var (suppId, vehId, drvId, matId) = await GetMasterIdsAsync();
 
-        // Resync inventory_stock with inventory_transactions for matId
-        await db1.Database.ExecuteSqlRawAsync(
-            "UPDATE public.inventory_stock s SET quantity = COALESCE((SELECT SUM(CASE WHEN transaction_type IN ('IN', 'ADJUSTMENT') THEN quantity ELSE -quantity END) FROM public.inventory_transactions WHERE material_id = s.material_id), 0) WHERE s.material_id = {0};", matId);
-
-        var stockInitial = (await db1.InventoryStocks.FirstAsync(s => s.MaterialId == matId)).Quantity;
+        // Read initial stock as sum across all batch rows for this material
+        var stockInitial = await db1.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
 
         var gateClient = await AuthClientAsync(GateUser, GatePass);
 
@@ -797,15 +851,11 @@ public class Phase6GateTests : IClassFixture<WebApplicationFactory<Program>>
         }));
         outConfirmResp.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        // Verify final stock = initial + 30 - 12
+        // Verify final stock = initial + 30 - 12 (relative check, immune to other test state)
         using var scope2 = _factory.Services.CreateScope();
         var db2 = scope2.ServiceProvider.GetRequiredService<AppDbContext>();
-        var finalStock = (await db2.InventoryStocks.FirstAsync(s => s.MaterialId == matId)).Quantity;
-        finalStock.Should().Be(stockInitial + 30m - 12m);
-
-        // Verify sum of transactions equals final stock
-        var allTxs = await db2.InventoryTransactions.Where(t => t.MaterialId == matId).ToListAsync();
-        var calculatedBalance = allTxs.Sum(t => t.TransactionType == "IN" || t.TransactionType == "ADJUSTMENT" ? t.Quantity : -t.Quantity);
-        finalStock.Should().Be(calculatedBalance);
+        var finalStock = await db2.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
+        finalStock.Should().Be(stockInitial + 30m - 12m,
+            "IN(30) then OUT(12) must yield exactly stockInitial+18 net change");
     }
 }

@@ -12,6 +12,7 @@ public interface IRequestWorkflowService
     Task<MaterialRequestDto> UpdateDraftAsync(Guid userId, Guid requestId, UpdateRequestDto dto);
     Task<MaterialRequestDto> SubmitAsync(Guid userId, Guid requestId);
     Task<MaterialRequestDto> CancelAsync(Guid userId, Guid requestId, CancelRequestDto dto);
+    Task<MaterialRequestDto> ResubmitAsync(Guid userId, Guid requestId, ResubmitRequestDto dto);
     Task<MaterialRequestDto> GetByIdAsync(Guid userId, string userRole, Guid requestId);
     Task<PagedResult<MaterialRequestDto>> GetListAsync(Guid userId, string userRole, RequestFilterParams filters);
     Task<RequestSummaryDto> GetSummaryAsync(Guid userId, string userRole);

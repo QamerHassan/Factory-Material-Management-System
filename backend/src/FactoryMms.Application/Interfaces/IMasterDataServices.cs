@@ -67,4 +67,35 @@ public interface ILookupService
     Task<List<LookupDto>> GetSuppliersAsync();
     Task<List<LookupDto>> GetVehiclesAsync();
     Task<List<LookupDto>> GetDriversAsync();
+    Task<List<LookupDto>> GetCustomersAsync();
+    Task<List<LookupDto>> GetStorageLocationsAsync();
+}
+
+// --- Phase A Corrections ---
+
+public interface ICustomerService
+{
+    Task<PagedResult<CustomerDto>> GetAllAsync(CustomerFilterParams filter);
+    Task<CustomerDto> GetByIdAsync(Guid id);
+    Task<CustomerDto> CreateAsync(CreateCustomerDto dto, Guid? userId = null, string? ipAddress = null);
+    Task<CustomerDto> UpdateAsync(Guid id, UpdateCustomerDto dto, Guid? userId = null, string? ipAddress = null);
+    Task<CustomerDto> UpdateStatusAsync(Guid id, bool isActive, Guid? userId = null, string? ipAddress = null);
+}
+
+public interface IUnitConversionService
+{
+    Task<PagedResult<UnitConversionDto>> GetAllAsync(UnitConversionFilterParams filter);
+    Task<UnitConversionDto> GetByIdAsync(Guid id);
+    Task<UnitConversionDto> CreateAsync(CreateUnitConversionDto dto, Guid? userId = null, string? ipAddress = null);
+    Task<UnitConversionDto> UpdateAsync(Guid id, UpdateUnitConversionDto dto, Guid? userId = null, string? ipAddress = null);
+    Task DeleteAsync(Guid id, Guid? userId = null, string? ipAddress = null);
+}
+
+public interface IStorageLocationService
+{
+    Task<PagedResult<StorageLocationDto>> GetAllAsync(StorageLocationFilterParams filter);
+    Task<StorageLocationDto> GetByIdAsync(Guid id);
+    Task<StorageLocationDto> CreateAsync(CreateStorageLocationDto dto, Guid? userId = null, string? ipAddress = null);
+    Task<StorageLocationDto> UpdateAsync(Guid id, UpdateStorageLocationDto dto, Guid? userId = null, string? ipAddress = null);
+    Task<StorageLocationDto> UpdateStatusAsync(Guid id, bool isActive, Guid? userId = null, string? ipAddress = null);
 }

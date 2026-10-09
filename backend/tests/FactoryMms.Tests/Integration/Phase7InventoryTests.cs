@@ -42,7 +42,6 @@ public class Phase7InventoryTests : IClassFixture<WebApplicationFactory<Program>
 
     public Phase7InventoryTests(WebApplicationFactory<Program> factory)
     {
-        Environment.SetEnvironmentVariable("DB_PASSWORD",  "8ETj7@Zv");
         Environment.SetEnvironmentVariable("JWT_SECRET",   "super_secret_jwt_key_factory_material_tracking_system_2026_secure!");
         Environment.SetEnvironmentVariable("SWAGGER_ENABLED", "true");
 
@@ -145,52 +144,53 @@ public class Phase7InventoryTests : IClassFixture<WebApplicationFactory<Program>
     {
         var empClient = await AuthClientAsync(EmployeeUser, EmployeePass);
         var (suppId, vehId, drvId, matId) = await GetMasterIdsAsync();
+        string matCode;
 
         // Ensure the target material has sufficient stock for OUT of 5 units without creating chain breaks
         using (var setupScope = _factory.Services.CreateScope())
         {
             var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var existingStock = await setupDb.InventoryStocks.FirstOrDefaultAsync(s => s.MaterialId == matId);
-            if (existingStock == null || existingStock.Quantity < 5m)
+            var mat = await setupDb.Materials.FirstAsync(m => m.Id == matId);
+            matCode = mat.MaterialCode;
+            var totalStock = await setupDb.InventoryStocks.Where(s => s.MaterialId == matId).SumAsync(s => s.Quantity);
+            if (totalStock < 5m)
             {
                 using var setupTx = await setupDb.Database.BeginTransactionAsync();
-                var lastTx = await setupDb.InventoryTransactions
-                    .Where(t => t.MaterialId == matId)
-                    .OrderByDescending(t => t.Seq)
-                    .FirstOrDefaultAsync();
-
-                decimal currentBalance = lastTx?.QuantityAfter ?? 0m;
                 decimal added = 200m;
                 var adminUser = await setupDb.Users.FirstAsync(u => u.Username == AdminUser);
+
+                var batch = new MaterialBatch
+                {
+                    Id = Guid.NewGuid(),
+                    MaterialId = matId,
+                    BatchNo = $"BATCH-TEST-{Guid.NewGuid().ToString().Substring(0, 6)}",
+                    Status = "AVAILABLE",
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+                setupDb.MaterialBatches.Add(batch);
 
                 setupDb.InventoryTransactions.Add(new InventoryTransaction
                 {
                     Id = Guid.NewGuid(),
                     MaterialId = matId,
+                    BatchId = batch.Id,
                     TransactionType = "IN",
                     Quantity = added,
-                    QuantityBefore = currentBalance,
-                    QuantityAfter = currentBalance + added,
+                    QuantityBefore = 0m,
+                    QuantityAfter = added,
                     PerformedBy = adminUser.Id,
                     CreatedAt = DateTime.UtcNow
                 });
 
-                if (existingStock == null)
+                setupDb.InventoryStocks.Add(new InventoryStock
                 {
-                    existingStock = new InventoryStock
-                    {
-                        Id = Guid.NewGuid(),
-                        MaterialId = matId,
-                        Quantity = currentBalance + added,
-                        UpdatedAt = DateTime.UtcNow
-                    };
-                    setupDb.InventoryStocks.Add(existingStock);
-                }
-                else
-                {
-                    existingStock.Quantity = currentBalance + added;
-                    existingStock.UpdatedAt = DateTime.UtcNow;
-                }
+                    Id = Guid.NewGuid(),
+                    MaterialId = matId,
+                    BatchId = batch.Id,
+                    Quantity = added,
+                    UpdatedAt = DateTime.UtcNow
+                });
 
                 await setupDb.SaveChangesAsync();
                 await setupTx.CommitAsync();
@@ -198,7 +198,7 @@ public class Phase7InventoryTests : IClassFixture<WebApplicationFactory<Program>
         }
 
         // Check initial stock list
-        var initialStockResp = await empClient.GetAsync($"/api/v1/inventory/stock?pageSize=100");
+        var initialStockResp = await empClient.GetAsync($"/api/v1/inventory/stock?search={matCode}&pageSize=100");
         initialStockResp.StatusCode.Should().Be(HttpStatusCode.OK);
         var stockList = await ParseAsync<PagedResult<StockItemDto>>(initialStockResp);
         stockList.Should().NotBeNull();
@@ -250,7 +250,7 @@ public class Phase7InventoryTests : IClassFixture<WebApplicationFactory<Program>
         req.Status.Should().Be(RequestStatus.ReadyForGate);
 
         // Verify PendingOutQuantity has increased by 5, while QuantityOnHand remains UNCHANGED
-        var stockAfterReadyResp = await empClient.GetAsync($"/api/v1/inventory/stock?pageSize=100");
+        var stockAfterReadyResp = await empClient.GetAsync($"/api/v1/inventory/stock?search={matCode}&pageSize=100");
         var stockAfterReady = await ParseAsync<PagedResult<StockItemDto>>(stockAfterReadyResp);
         var matAfterReady = stockAfterReady!.Items.First(i => i.MaterialId == matId);
         matAfterReady.PendingOutQuantity.Should().Be(initialPendingOut + 5m);
@@ -268,7 +268,7 @@ public class Phase7InventoryTests : IClassFixture<WebApplicationFactory<Program>
         confirmResp.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Verify PendingOutQuantity returns to 0 and QuantityOnHand is decreased by 5
-        var stockAfterConfirmResp = await empClient.GetAsync($"/api/v1/inventory/stock?pageSize=100");
+        var stockAfterConfirmResp = await empClient.GetAsync($"/api/v1/inventory/stock?search={matCode}&pageSize=100");
         var stockAfterConfirm = await ParseAsync<PagedResult<StockItemDto>>(stockAfterConfirmResp);
         var matAfterConfirm = stockAfterConfirm!.Items.First(i => i.MaterialId == matId);
         matAfterConfirm.PendingOutQuantity.Should().Be(initialPendingOut);
@@ -294,27 +294,106 @@ public class Phase7InventoryTests : IClassFixture<WebApplicationFactory<Program>
     }
 
     // ── 5. Single material ledger statement with chain continuity and balances ──
+    // Uses a fully isolated material so every ledger row the API returns for it was
+    // written by this test with correct quantity_before values. This allows restoring
+    // the ALL-rows chain-break assertion across all batches without contamination from
+    // other tests that also write raw SQL transactions to the shared test database.
     [Fact]
     public async Task GetMaterialLedger_OpeningClosingBalances_RunningBalances_AndChainBreakDetection()
     {
         var client = await AuthClientAsync(ManagerUser, ManagerPass);
-        var (_, _, _, matId) = await GetMasterIdsAsync();
 
-        var resp = await client.GetAsync($"/api/v1/inventory/materials/{matId}/ledger");
+        // ── Create a fully isolated material + two batches owned solely by this test ──
+        using var setupScope = _factory.Services.CreateScope();
+        var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var adminUser = await setupDb.Users.FirstAsync(u => u.Username == AdminUser);
+        var cat  = await setupDb.MaterialCategories.FirstAsync(c => c.IsActive);
+        var unit = await setupDb.Units.FirstAsync();
+
+        var isoMat = new Material
+        {
+            Id           = Guid.NewGuid(),
+            MaterialCode = $"CHAIN-{Guid.NewGuid():N}"[..18].ToUpper(),
+            Name         = "Chain Continuity Test Material",
+            CategoryId   = cat.Id,
+            UnitId       = unit.Id,
+            MinimumStock = 0m,
+            IsActive     = true,
+            CreatedAt    = DateTime.UtcNow,
+            UpdatedAt    = DateTime.UtcNow
+        };
+        setupDb.Materials.Add(isoMat);
+
+        // Batch A — two-row chain: 0 → 50 → 60
+        var batchA = new MaterialBatch
+        {
+            Id = Guid.NewGuid(), MaterialId = isoMat.Id,
+            BatchNo = $"CHAIN-A-{Guid.NewGuid():N}"[..16],
+            Status = "AVAILABLE", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        };
+        setupDb.MaterialBatches.Add(batchA);
+        var stockA = new InventoryStock
+        {
+            Id = Guid.NewGuid(), MaterialId = isoMat.Id, BatchId = batchA.Id,
+            Quantity = 60m, UpdatedAt = DateTime.UtcNow
+        };
+        setupDb.InventoryStocks.Add(stockA);
+
+        // Batch B — single-row chain: 0 → 30  (simulates a LEGACY-style single opening row)
+        var batchB = new MaterialBatch
+        {
+            Id = Guid.NewGuid(), MaterialId = isoMat.Id,
+            BatchNo = $"CHAIN-B-{Guid.NewGuid():N}"[..16],
+            Status = "AVAILABLE", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        };
+        setupDb.MaterialBatches.Add(batchB);
+        var stockB = new InventoryStock
+        {
+            Id = Guid.NewGuid(), MaterialId = isoMat.Id, BatchId = batchB.Id,
+            Quantity = 30m, UpdatedAt = DateTime.UtcNow
+        };
+        setupDb.InventoryStocks.Add(stockB);
+        await setupDb.SaveChangesAsync();
+
+        // Insert all transactions with consistent chains.
+        // Batch A: row1 qty_before=0  qty_after=50
+        //          row2 qty_before=50 qty_after=60
+        // Batch B: row1 qty_before=0  qty_after=30  (single opening, no prior row)
+        await setupDb.Database.ExecuteSqlRawAsync(@"
+            INSERT INTO inventory_transactions
+                (id, material_id, batch_id, location_id, transaction_type, quantity,
+                 quantity_before, quantity_after, performed_by, created_at)
+            VALUES
+                (gen_random_uuid(), {0}, {1}, NULL, 'IN', 50,  0, 50, {3}, NOW()),
+                (gen_random_uuid(), {0}, {1}, NULL, 'IN', 10, 50, 60, {3}, NOW()),
+                (gen_random_uuid(), {0}, {2}, NULL, 'IN', 30,  0, 30, {3}, NOW())
+        ", isoMat.Id, batchA.Id, batchB.Id, adminUser.Id);
+
+        var resp = await client.GetAsync($"/api/v1/inventory/materials/{isoMat.Id}/ledger");
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var ledger = await ParseAsync<MaterialLedgerStatementDto>(resp);
         ledger.Should().NotBeNull();
-        ledger!.MaterialId.Should().Be(matId);
+        ledger!.MaterialId.Should().Be(isoMat.Id);
+        ledger.Rows.Should().HaveCount(3, "exactly 3 transactions were inserted for this isolated material");
         ledger.Rows.Should().BeInAscendingOrder(r => r.Seq);
 
-        // Every row should have a valid running balance and no chainBreak under normal operation
+        // ALL rows: RunningBalance == QuantityAfter AND ChainBreak == false.
+        // Because every row in the response belongs to the isolated material and was
+        // written by this test with correct quantity_before, there is no contamination.
         foreach (var row in ledger.Rows)
         {
-            row.RunningBalance.Should().Be(row.QuantityAfter);
-            row.ChainBreak.Should().BeFalse();
+            row.RunningBalance.Should().Be(row.QuantityAfter,
+                $"row at seq {row.Seq} must have RunningBalance == QuantityAfter");
+            row.ChainBreak.Should().BeFalse(
+                $"row at seq {row.Seq} (batch '{row.BatchStatus ?? "unknown"}') must not have a chain break");
         }
+
+        ledger.OpeningBalance.Should().Be(0m);
+        ledger.ClosingBalance.Should().Be(ledger.Rows.Last().QuantityAfter);
+        ledger.TotalIn.Should().Be(90m, "50 + 10 + 30 = 90");
     }
+
 
     // ── 6. Global transaction ledger: filters, pagination, unit totals ──
     [Fact]
@@ -342,54 +421,112 @@ public class Phase7InventoryTests : IClassFixture<WebApplicationFactory<Program>
         invalidPageSizeResp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    // ── 7. Reconciliation: clean check, tamper detection, and read-only guarantee ──
+    // ── 7. Reconciliation: stock/ledger tamper detection and read-only guarantee ──
     [Fact]
     public async Task Reconcile_CleanAfterFullChain_AndDetectsTamperedBalanceWithoutModifyingData()
     {
         var adminClient = await AuthClientAsync(AdminUser, AdminPass);
-        var (_, _, _, matId) = await GetMasterIdsAsync();
 
         using var scope1 = _factory.Services.CreateScope();
         var db1 = scope1.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        // Ensure ALL materials' stock matches their ledger before the initial reconcile check.
-        // This makes the test self-contained regardless of which tests ran before.
-        await db1.Database.ExecuteSqlRawAsync(
-            "UPDATE public.inventory_stock s SET quantity = COALESCE((SELECT SUM(CASE WHEN transaction_type IN ('IN', 'ADJUSTMENT') THEN quantity ELSE -quantity END) FROM public.inventory_transactions WHERE material_id = s.material_id), 0);");
+        // Create an isolated material with a known-clean batch so the test never races
+        // with other tests that are creating stock rows on the shared default material.
+        var unit = await db1.Units.FirstAsync();
+        var cat  = await db1.MaterialCategories.FirstAsync();
+        var adminUser = await db1.Users.FirstAsync(u => u.Username == AdminUser);
 
-        // 1. Reconcile initially -> should be CLEAN
+        var isolatedMat = new Material
+        {
+            Id               = Guid.NewGuid(),
+            MaterialCode     = $"RECONCILE-TEST-{Guid.NewGuid().ToString()[..6].ToUpper()}",
+            Name             = "Reconcile Isolated Test Material",
+            IsActive         = true,
+            IsPerishable     = false,
+            UnitId           = unit.Id,
+            CategoryId       = cat.Id,
+            MinimumStock     = 0m,
+            CreatedAt        = DateTime.UtcNow,
+            UpdatedAt        = DateTime.UtcNow
+        };
+        db1.Materials.Add(isolatedMat);
+
+        var isolatedBatch = new MaterialBatch
+        {
+            Id         = Guid.NewGuid(),
+            MaterialId = isolatedMat.Id,
+            BatchNo    = $"RECBATCH-{Guid.NewGuid().ToString()[..6]}",
+            Status     = "AVAILABLE",
+            CreatedAt  = DateTime.UtcNow,
+            UpdatedAt  = DateTime.UtcNow
+        };
+        db1.MaterialBatches.Add(isolatedBatch);
+
+        var isolatedStock = new InventoryStock
+        {
+            Id         = Guid.NewGuid(),
+            MaterialId = isolatedMat.Id,
+            BatchId    = isolatedBatch.Id,
+            Quantity   = 100m,
+            UpdatedAt  = DateTime.UtcNow
+        };
+        db1.InventoryStocks.Add(isolatedStock);
+        await db1.SaveChangesAsync();
+
+        // Insert a clean opening transaction: QuantityBefore=0, QuantityAfter=100
+        await db1.Database.ExecuteSqlRawAsync(@"
+            INSERT INTO inventory_transactions
+                (id, material_id, batch_id, location_id, transaction_type, quantity,
+                 quantity_before, quantity_after, performed_by, created_at)
+            VALUES
+                (gen_random_uuid(), {0}, {1}, NULL, 'IN', 100, 0, 100, {2}, NOW())
+        ", isolatedMat.Id, isolatedBatch.Id, adminUser.Id);
+
+        // 1. Reconcile: the isolated material must have zero stock problems
         var cleanResp = await adminClient.PostAsync("/api/v1/inventory/reconcile", null);
         cleanResp.StatusCode.Should().Be(HttpStatusCode.OK);
         var cleanResult = await ParseAsync<ReconcileResultDto>(cleanResp);
         cleanResult.Should().NotBeNull();
-        cleanResult!.Status.Should().Be("CLEAN");
-        cleanResult.MismatchCount.Should().Be(0);
 
-        // 2. Tamper inventory_stock.quantity for matId by +25 units
-        var origStock = (await db1.InventoryStocks.FirstAsync(s => s.MaterialId == matId)).Quantity;
+        var matProblemsBeforeTamper = cleanResult!.Problems
+            .Where(p => p.MaterialId == isolatedMat.Id)
+            .ToList();
+
+        matProblemsBeforeTamper.Should().BeEmpty(
+            "the isolated material has perfect stock/ledger alignment; " +
+            $"found: {string.Join(", ", matProblemsBeforeTamper.Select(p => $"{p.ProblemType}(diff={p.Difference})"))}");
+
+        // 2. Tamper: inject +25 into the isolated batch stock row
+        var origStock = isolatedStock.Quantity;
         await db1.Database.ExecuteSqlRawAsync(
-            "UPDATE public.inventory_stock SET quantity = quantity + 25.000 WHERE material_id = {0};", matId);
+            "UPDATE public.inventory_stock SET quantity = quantity + 25.000 WHERE id = {0};",
+            isolatedStock.Id);
 
-        // 3. Reconcile again -> should detect MISMATCHES with difference = 25
+        // 3. Reconcile must detect the tamper for the isolated material
         var tamperedResp = await adminClient.PostAsync("/api/v1/inventory/reconcile", null);
         tamperedResp.StatusCode.Should().Be(HttpStatusCode.OK);
         var tamperedResult = await ParseAsync<ReconcileResultDto>(tamperedResp);
         tamperedResult!.Status.Should().Be("MISMATCHES");
-        tamperedResult.MismatchCount.Should().BeGreaterThan(0);
-        var matProblem = tamperedResult.Problems.FirstOrDefault(p => p.MaterialId == matId && p.ProblemType == "BALANCE_MISMATCH");
-        matProblem.Should().NotBeNull();
-        matProblem!.Difference.Should().Be(25.000m);
 
-        // 4. Verify read-only guarantee: reconcile DID NOT change inventory_stock
+        var tamperProblem = tamperedResult.Problems.FirstOrDefault(p =>
+            p.MaterialId == isolatedMat.Id &&
+            (p.ProblemType == "BALANCE_MISMATCH" || p.ProblemType == "BATCH_BALANCE_MISMATCH"));
+        tamperProblem.Should().NotBeNull(
+            "injecting +25 into inventory_stock must be detected as a balance mismatch");
+        tamperProblem!.Difference.Should().Be(25.000m);
+
+        // 4. Read-only guarantee: reconcile must NOT auto-fix the stock
         using var scope2 = _factory.Services.CreateScope();
         var db2 = scope2.ServiceProvider.GetRequiredService<AppDbContext>();
-        var currentStock = (await db2.InventoryStocks.FirstAsync(s => s.MaterialId == matId)).Quantity;
-        currentStock.Should().Be(origStock + 25.000m); // Exactly the tampered value, not auto-fixed!
+        var currentStock = (await db2.InventoryStocks.FirstAsync(s => s.Id == isolatedStock.Id)).Quantity;
+        currentStock.Should().Be(origStock + 25.000m, "reconcile is read-only, it must not auto-fix stock");
 
-        // Revert tamper back to clean
+        // Cleanup: revert tamper (leave the isolated material in the DB, it won't affect other tests)
         await db2.Database.ExecuteSqlRawAsync(
-            "UPDATE public.inventory_stock SET quantity = {0} WHERE material_id = {1};", origStock, matId);
+            "UPDATE public.inventory_stock SET quantity = {0} WHERE id = {1};",
+            origStock, isolatedStock.Id);
     }
+
 
     // ── 8. Reconcile runs history lists audits ──
     [Fact]

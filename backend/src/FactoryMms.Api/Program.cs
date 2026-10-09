@@ -18,33 +18,33 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
-
-// 1. Load environment variables (.env)
+// 1. Load environment variables (.env / .env.test)
 var searchDir = new DirectoryInfo(Directory.GetCurrentDirectory());
 string? envPath = null;
 
 while (searchDir != null)
 {
-    var directEnv = Path.Combine(searchDir.FullName, ".env");
-    if (File.Exists(directEnv))
+    var candidates = new[] { ".env.test", Path.Combine("backend", ".env.test"), ".env", Path.Combine("backend", ".env") };
+    foreach (var c in candidates)
     {
-        envPath = directEnv;
-        break;
+        var p = Path.Combine(searchDir.FullName, c);
+        if (File.Exists(p))
+        {
+            envPath = p;
+            break;
+        }
     }
-
-    var backendEnv = Path.Combine(searchDir.FullName, "backend", ".env");
-    if (File.Exists(backendEnv))
-    {
-        envPath = backendEnv;
-        break;
-    }
-
+    if (envPath != null) break;
     searchDir = searchDir.Parent;
 }
 
 if (!string.IsNullOrEmpty(envPath) && File.Exists(envPath))
-    DotNetEnv.Env.Load(envPath, new DotNetEnv.LoadOptions(clobberExistingVars: false));
+    DotNetEnv.Env.Load(envPath, new DotNetEnv.LoadOptions(clobberExistingVars: true));
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Ensure user-secrets and environment variables are reloaded into configuration
+builder.Configuration.AddEnvironmentVariables();
 
 // 2. Configure Serilog
 Log.Logger = new LoggerConfiguration()
@@ -87,6 +87,8 @@ builder.Services.AddScoped<IRequestWorkflowService, RequestWorkflowService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 // Phase 4
 builder.Services.AddScoped<ICheckWorkflowService, CheckWorkflowService>();
+// Phase B2 — FEFO Batch Reservation
+builder.Services.AddScoped<IBatchReservationService, BatchReservationService>();
 // Phase 5
 builder.Services.AddScoped<IApprovalWorkflowService, ApprovalWorkflowService>();
 // Phase 6
@@ -95,6 +97,20 @@ builder.Services.AddSingleton<IGateLookupRateLimiter, GateLookupRateLimiter>();
 builder.Services.AddScoped<IGateWorkflowService, GateWorkflowService>();
 // Phase 7
 builder.Services.AddScoped<IInventoryService, InventoryService>();
+// Phase 11 — Stock Adjustments (dual-custody audit-safe)
+builder.Services.AddScoped<IStockAdjustmentService, StockAdjustmentService>();
+// Phase A Corrections — Customer, Unit Conversion, Storage Location
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IUnitConversionService, UnitConversionService>();
+builder.Services.AddScoped<IStorageLocationService, StorageLocationService>();
+// Phase C1 — Recipe (BOM) & Production
+builder.Services.AddScoped<IRecipeService, RecipeService>();
+// Phase 11 — Background service to expire stale READY_FOR_GATE requests
+builder.Services.AddHostedService<RequestExpiryBackgroundService>();
+// Phase B1 — Background service to sweep for expired batches and emit expiry warnings
+builder.Services.AddHostedService<BatchExpiryBackgroundService>();
+// Phase 11 — QR token signing/verification
+builder.Services.AddSingleton<IQrTokenService, QrTokenService>();
 // Phase 8
 builder.Services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
 builder.Services.AddScoped<IReportsService, ReportsService>();
@@ -106,11 +122,11 @@ var isProductionEnv = builder.Environment.IsProduction();
 var aiApiKey = Environment.GetEnvironmentVariable("AI_SERVICE_API_KEY")
                ?? builder.Configuration["AiService:ApiKey"];
 
-if (isProductionEnv && (string.IsNullOrWhiteSpace(aiApiKey) || aiApiKey == "factory-material-ai-internal-key-2026"))
+if (isProductionEnv && (string.IsNullOrWhiteSpace(aiApiKey) || aiApiKey.Length < 32 || aiApiKey == "secret" || aiApiKey == "changeme"))
 {
     throw new InvalidOperationException("FATAL: In Production, AI_SERVICE_API_KEY must be provided via environment variable and cannot use default/fallback keys!");
 }
-aiApiKey ??= "factory-material-ai-internal-key-2026";
+aiApiKey ??= "test_ai_key_secure_random_32_chars_2026";
 
 builder.Services.AddTransient<CorrelationIdDelegatingHandler>();
 
@@ -138,13 +154,17 @@ var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET")
 
 if (isProductionEnv)
 {
-    var devSecrets = new[] { "super_secret", "factory_material", "default", "changeme", "dev", "test" };
-    if (string.IsNullOrWhiteSpace(jwtSecret) || jwtSecret.Length < 32 || devSecrets.Any(d => jwtSecret.ToLowerInvariant().Contains(d)))
+    var devSecretExact = new[] { "default", "changeme", "super_secret", "secret", "factory_material", "dev", "test" };
+    var devSecretPrefixes = new[] { "super_secret_jwt", "factory_material_", "dev_", "test_" };
+    if (string.IsNullOrWhiteSpace(jwtSecret) || jwtSecret.Length < 32 || 
+        devSecretExact.Contains(jwtSecret.Trim().ToLowerInvariant()) || 
+        devSecretPrefixes.Any(p => jwtSecret.Trim().ToLowerInvariant().StartsWith(p)))
     {
         throw new InvalidOperationException("FATAL: In Production environment, JWT_SECRET must be at least 32 characters long, cryptographically random, and cannot use default/development secrets!");
     }
 }
 jwtSecret ??= "super_secret_jwt_key_factory_material_tracking_system_2026_secure!";
+
 
 var jwtIssuer = builder.Configuration["JwtSettings:Issuer"] ?? "FactoryMms";
 var jwtAudience = builder.Configuration["JwtSettings:Audience"] ?? "FactoryMmsClient";
@@ -229,6 +249,7 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("CheckerOnly", policy => policy.RequireRole("CHECKER"));
     options.AddPolicy("ManagerOnly", policy => policy.RequireRole("MANAGER"));
     options.AddPolicy("GateOperatorOnly", policy => policy.RequireRole("GATE_OPERATOR"));
+    options.AddPolicy("ProductionOnly", policy => policy.RequireRole("PRODUCTION"));
 
     // Permission-based policies
     options.AddPolicy("CanManageUsers", policy => policy.RequireClaim("permission", "user.manage"));
@@ -246,14 +267,30 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("CanViewStock", policy => policy.RequireClaim("permission", "inventory.view_stock"));
     options.AddPolicy("CanViewLedger", policy => policy.RequireClaim("permission", "inventory.view_ledger"));
     options.AddPolicy("CanReconcileInventory", policy => policy.RequireClaim("permission", "inventory.reconcile"));
+    options.AddPolicy("CanAdjustInventory", policy => policy.RequireClaim("permission", "inventory.adjust"));
+
+    // Phase C1 Recipe & Production policies
+    options.AddPolicy("CanManageRecipes", policy => policy.RequireClaim("permission", "recipe.manage"));
+    options.AddPolicy("CanViewRecipes", policy =>
+        policy.RequireAssertion(ctx =>
+            ctx.User.HasClaim("permission", "recipe.manage") ||
+            ctx.User.HasClaim("permission", "production.view") ||
+            ctx.User.HasClaim("permission", "inventory.view_stock")));
+    options.AddPolicy("CanCreateProduction", policy => policy.RequireClaim("permission", "production.create"));
+    options.AddPolicy("CanViewProduction", policy => policy.RequireClaim("permission", "production.view"));
 });
 
 // 8. Configure CORS
-var corsOriginsStr = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS")
-    ?? builder.Configuration["Cors:AllowedOrigins"]
+var corsOriginsStr = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS");
+if (isProductionEnv && string.IsNullOrWhiteSpace(corsOriginsStr))
+{
+    throw new InvalidOperationException("FATAL: In Production environment, CORS_ALLOWED_ORIGINS environment variable is required and cannot be empty!");
+}
+corsOriginsStr ??= builder.Configuration["Cors:AllowedOrigins"]
     ?? "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001";
 
 var corsOrigins = corsOriginsStr.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 
 builder.Services.AddCors(options =>
 {
@@ -319,45 +356,11 @@ var app = builder.Build();
 // 10. Startup verification and seed
 using (var scope = app.Services.CreateScope())
 {
-    var dbHealthService = scope.ServiceProvider.GetRequiredService<IDbHealthService>();
-    await dbHealthService.VerifyStartupDatabaseAsync();
-
-    if (app.Environment.IsProduction())
-    {
-        var prodAdminPassword = Environment.GetEnvironmentVariable("SEED_ADMIN_PASSWORD")
-            ?? app.Configuration["Seed:AdminPassword"]
-            ?? "5121472";
-
-        if (prodAdminPassword == "5121472")
-        {
-            Log.Warning("SECURITY WARNING: Admin account is configured with the default seed password in a Production environment! Please change Seed:AdminPassword in your production configuration.");
-        }
-    }
-
-    // Phase 10 Part 3 — JWT secret strength validation at startup (fails in Production if weak/default)
-    var jwtSecretCheck = Environment.GetEnvironmentVariable("JWT_SECRET")
-                          ?? app.Configuration["JwtSettings:Secret"]
-                          ?? string.Empty;
-    var devSecrets = new[] { "super_secret_jwt_key", "dev-secret", "your-super-secret", "change-me", "default-secret" };
-    if (app.Environment.IsProduction())
-    {
-        if (jwtSecretCheck.Length < 32 || devSecrets.Any(d => jwtSecretCheck.ToLowerInvariant().Contains(d)))
-        {
-            throw new InvalidOperationException(
-                "FATAL: In Production environment, JWT_SECRET must be at least 32 characters long and cannot use default/development secrets!");
-        }
-    }
-    else if (jwtSecretCheck.Length < 32)
-    {
-        Log.Warning(
-            "SECURITY WARNING: JWT_SECRET is shorter than 32 characters ({Length} chars). "
-            + "A weak secret allows offline brute-forcing of tokens. "
-            + "Use a cryptographically random secret of at least 256 bits (32+ chars).",
-            jwtSecretCheck.Length);
-    }
-
-    var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
-    await seeder.SeedAsync();
+    // Apply all pending EF Core migrations — this is the single source of truth for schema.
+    // Both the main database and the test database (via WebApplicationFactory<Program>)
+    // go through this path, so no separate patching scripts are needed.
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
 
     // Apply additive SQL migrations (Phase 3+)
     var migrationsDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "migrations"));
@@ -376,6 +379,12 @@ using (var scope = app.Services.CreateScope())
     var migrationLogger = app.Services.GetRequiredService<ILogger<FactoryMms.Infrastructure.Data.SqlMigrationRunner>>();
     var migrationRunner = new FactoryMms.Infrastructure.Data.SqlMigrationRunner(connectionString, migrationLogger);
     await migrationRunner.RunPendingMigrationsAsync(migrationsDir);
+
+    var dbHealthService = scope.ServiceProvider.GetRequiredService<IDbHealthService>();
+    await dbHealthService.VerifyStartupDatabaseAsync();
+
+    var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+    await seeder.SeedAsync();
 }
 
 // 11. Middleware pipeline
@@ -402,6 +411,8 @@ if (swaggerEnabled)
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseAuthorization();
+// Phase 11 — Password-change enforcement (must run after auth so principal is set)
+app.UseMiddleware<PasswordChangeEnforcementMiddleware>();
 
 app.MapControllers();
 

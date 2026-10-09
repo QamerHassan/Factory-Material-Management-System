@@ -36,7 +36,6 @@ public class Phase4CheckTests : IClassFixture<WebApplicationFactory<Program>>
 
     public Phase4CheckTests(WebApplicationFactory<Program> factory)
     {
-        Environment.SetEnvironmentVariable("DB_PASSWORD",  "8ETj7@Zv");
         Environment.SetEnvironmentVariable("JWT_SECRET",   "super_secret_jwt_key_factory_material_tracking_system_2026_secure!");
         Environment.SetEnvironmentVariable("SWAGGER_ENABLED", "true");
 
@@ -266,24 +265,24 @@ public class Phase4CheckTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task SegregationOfDuties_CheckerCannotInspectOwnRequest()
     {
-        // Admin has both request.create and check.perform
-        var adminClient = await AuthClientAsync(AdminUser, AdminPass);
+        // testops has both request.create and check.perform
+        var testOpsClient = await AuthClientAsync("testops", "TestOps123!");
         var (suppId, vehId, drvId, matId) = await GetMasterIdsAsync();
 
-        var createResp = await adminClient.PostAsync("/api/v1/requests", Json(new CreateRequestDto
+        var createResp = await testOpsClient.PostAsync("/api/v1/requests", Json(new CreateRequestDto
         {
             RequestType = "IN",
             SupplierId = suppId,
             VehicleId = vehId,
             DriverId = drvId,
-            Reason = "Admin self request",
+            Reason = "TestOps self request",
             Items = new List<RequestItemInputDto> { new() { MaterialId = matId, RequestedQuantity = 4m } }
         }));
         var req = (await ParseAsync<MaterialRequestDto>(createResp))!;
-        await adminClient.PostAsync($"/api/v1/requests/{req.Id}/submit", null);
+        await testOpsClient.PostAsync($"/api/v1/requests/{req.Id}/submit", null);
 
-        // Admin attempts to inspect own request
-        var checkResp = await adminClient.PostAsync($"/api/v1/checks/{req.Id}", Json(new SubmitInspectionDto
+        // testops attempts to inspect own request
+        var checkResp = await testOpsClient.PostAsync($"/api/v1/checks/{req.Id}", Json(new SubmitInspectionDto
         {
             Result = "ACCEPTED",
             Items = new List<CheckItemInputDto> { new() { RequestItemId = req.Items[0].Id, ActualQuantity = 4m } }

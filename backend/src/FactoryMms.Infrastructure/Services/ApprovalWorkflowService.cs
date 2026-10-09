@@ -19,6 +19,8 @@ public class ApprovalWorkflowService : IApprovalWorkflowService
     private readonly AppDbContext _db;
     private readonly IAuditLogService _audit;
     private readonly IConfiguration _configuration;
+    private readonly IQrTokenService _qrTokenService;
+    private readonly IBatchReservationService _reservationService;
     private readonly ILogger<ApprovalWorkflowService> _logger;
 
     private static readonly Dictionary<string, HashSet<string>> AllowedTransitions = new()
@@ -31,11 +33,15 @@ public class ApprovalWorkflowService : IApprovalWorkflowService
         AppDbContext db,
         IAuditLogService audit,
         IConfiguration configuration,
+        IQrTokenService qrTokenService,
+        IBatchReservationService reservationService,
         ILogger<ApprovalWorkflowService> logger)
     {
         _db = db;
         _audit = audit;
         _configuration = configuration;
+        _qrTokenService = qrTokenService;
+        _reservationService = reservationService;
         _logger = logger;
     }
 
@@ -172,26 +178,29 @@ public class ApprovalWorkflowService : IApprovalWorkflowService
                     .ThenInclude(m => m.Unit)
             .Include(r => r.RequestItems)
                 .ThenInclude(i => i.Material)
-                    .ThenInclude(m => m.InventoryStock)
+                    .ThenInclude(m => m.StockRows)
             .Include(r => r.StatusHistories)
                 .ThenInclude(h => h.ChangedByNavigation)
             .FirstOrDefaultAsync(r => r.Id == requestId)
             ?? throw new KeyNotFoundException($"Request {requestId} not found.");
 
-        var items = request.RequestItems.OrderBy(i => i.CreatedAt).Select(i => new ApprovalItemDto
+        var items = request.RequestItems.OrderBy(i => i.CreatedAt).Select(i =>
         {
-            Id = i.Id,
-            MaterialId = i.MaterialId,
-            MaterialCode = i.Material?.MaterialCode ?? "",
-            MaterialName = i.Material?.Name ?? "",
-            UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
-            RequestedQuantity = i.RequestedQuantity,
-            ActualQuantity = i.ActualQuantity,
-            Remarks = i.Remarks,
-            AvailableStock = request.RequestType == RequestType.Out ? i.Material?.InventoryStock?.Quantity : null,
-            StockWarning = request.RequestType == RequestType.Out
-                && i.Material?.InventoryStock != null
-                && i.RequestedQuantity > i.Material.InventoryStock.Quantity
+            var currentStock = i.Material?.StockRows.Sum(s => s.Quantity) ?? 0m;
+            return new ApprovalItemDto
+            {
+                Id = i.Id,
+                MaterialId = i.MaterialId,
+                MaterialCode = i.Material?.MaterialCode ?? "",
+                MaterialName = i.Material?.Name ?? "",
+                UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
+                RequestedQuantity = i.RequestedQuantity,
+                ActualQuantity = i.ActualQuantity,
+                Remarks = i.Remarks,
+                AvailableStock = request.RequestType == RequestType.Out ? currentStock : null,
+                StockWarning = request.RequestType == RequestType.Out
+                    && i.RequestedQuantity > currentStock
+            };
         }).ToList();
 
         var history = request.StatusHistories
@@ -256,6 +265,8 @@ public class ApprovalWorkflowService : IApprovalWorkflowService
             VehicleNumber = request.Vehicle?.VehicleNumber,
             DriverName = request.Driver?.Name,
             Reason = request.Reason,
+            GateVarianceRemarks = request.GateVarianceRemarks,
+            ExpiresAt = request.ExpiresAt,
             RowVersion = request.RowVersion,
             HasVariance = hasVariance,
             TotalVarianceQty = totalVariance,
@@ -348,11 +359,48 @@ public class ApprovalWorkflowService : IApprovalWorkflowService
             // 2. State transitions & notifications
             if (actionUpper == "APPROVED")
             {
+                var ttlHours = _configuration.GetValue<int>("RequestExpiry:ReadyForGateTtlHours", 72);
+                if (ttlHours <= 0) ttlHours = 72;
+                request.ExpiresAt = now.AddHours(ttlHours);
+
+                // FEFO Batch Reservation for OUT requests.
+                // If stock is insufficient, AllocateFefoAsync throws ConflictException (409 INSUFFICIENT_STOCK).
+                // That exception propagates here and the approval fails — no state change, no allocation created.
+                // Gate is never reached unless a valid reservation exists for every item.
+                if (request.RequestType == RequestType.Out)
+                {
+                    await _reservationService.AllocateFefoAsync(requestId, currentUserId, dto.OverrideReason);
+                }
+
                 // Step 1: PENDING_APPROVAL -> APPROVED
                 await TransitionInternalAsync(request, RequestStatus.Approved, currentUserId, dto.Remarks ?? "Approved by manager");
 
                 // Step 2: APPROVED -> READY_FOR_GATE
                 await TransitionInternalAsync(request, RequestStatus.ReadyForGate, currentUserId, "Auto-advanced to READY_FOR_GATE");
+
+                // Generate / Regenerate signed QR token with fresh nonce and request's expires_at
+                var nonce = Guid.NewGuid().ToString("N")[..16];
+                var signedToken = _qrTokenService.GenerateToken(request.Id, request.RequestNo, nonce, request.ExpiresAt.Value);
+                var existingQr = await _db.QrCodes.FirstOrDefaultAsync(q => q.RequestId == requestId);
+                if (existingQr != null)
+                {
+                    existingQr.QrValue = signedToken;
+                    existingQr.TokenNonce = nonce;
+                    existingQr.IsActive = true;
+                    existingQr.CreatedAt = now;
+                }
+                else
+                {
+                    _db.QrCodes.Add(new QrCode
+                    {
+                        Id = Guid.NewGuid(),
+                        RequestId = requestId,
+                        QrValue = signedToken,
+                        TokenNonce = nonce,
+                        IsActive = true,
+                        CreatedAt = now
+                    });
+                }
 
                 // Notify Requester
                 _db.Notifications.Add(new Notification
@@ -388,8 +436,18 @@ public class ApprovalWorkflowService : IApprovalWorkflowService
             }
             else // REJECTED
             {
+                // Release any active batch reservations on rejection
+                await _reservationService.ReleaseAllocationsForRequestAsync(requestId, "REJECTED_APPROVAL");
+
                 // Transition: PENDING_APPROVAL -> REJECTED_APPROVAL
                 await TransitionInternalAsync(request, RequestStatus.RejectedApproval, currentUserId, dto.Remarks!.Trim());
+
+                // Invalidate any active QR code
+                var existingQr = await _db.QrCodes.FirstOrDefaultAsync(q => q.RequestId == requestId);
+                if (existingQr != null)
+                {
+                    existingQr.IsActive = false;
+                }
 
                 // Notify Requester
                 _db.Notifications.Add(new Notification
@@ -599,26 +657,29 @@ public class ApprovalWorkflowService : IApprovalWorkflowService
                     .ThenInclude(m => m.Unit)
             .Include(r => r.RequestItems)
                 .ThenInclude(i => i.Material)
-                    .ThenInclude(m => m.InventoryStock)
+                    .ThenInclude(m => m.StockRows)
             .Include(r => r.StatusHistories)
                 .ThenInclude(h => h.ChangedByNavigation)
             .FirstOrDefaultAsync(r => r.Id == requestId)
             ?? throw new KeyNotFoundException("Request not found.");
 
-        var items = request.RequestItems.OrderBy(i => i.CreatedAt).Select(i => new RequestItemDto
+        var items = request.RequestItems.OrderBy(i => i.CreatedAt).Select(i =>
         {
-            Id = i.Id,
-            MaterialId = i.MaterialId,
-            MaterialCode = i.Material?.MaterialCode ?? "",
-            MaterialName = i.Material?.Name ?? "",
-            UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
-            RequestedQuantity = i.RequestedQuantity,
-            ActualQuantity = i.ActualQuantity,
-            Remarks = i.Remarks,
-            AvailableStock = request.RequestType == RequestType.Out ? i.Material?.InventoryStock?.Quantity : null,
-            StockWarning = request.RequestType == RequestType.Out
-                && i.Material?.InventoryStock != null
-                && i.RequestedQuantity > i.Material.InventoryStock.Quantity
+            var currentStock = i.Material?.StockRows.Sum(s => s.Quantity) ?? 0m;
+            return new RequestItemDto
+            {
+                Id = i.Id,
+                MaterialId = i.MaterialId,
+                MaterialCode = i.Material?.MaterialCode ?? "",
+                MaterialName = i.Material?.Name ?? "",
+                UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
+                RequestedQuantity = i.RequestedQuantity,
+                ActualQuantity = i.ActualQuantity,
+                Remarks = i.Remarks,
+                AvailableStock = request.RequestType == RequestType.Out ? currentStock : null,
+                StockWarning = request.RequestType == RequestType.Out
+                    && i.RequestedQuantity > currentStock
+            };
         }).ToList();
 
         var history = request.StatusHistories

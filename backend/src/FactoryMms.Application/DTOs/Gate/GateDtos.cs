@@ -45,6 +45,18 @@ public class GateApprovalSummaryDto
     public DateTime ApprovedAt { get; set; }
 }
 
+public class GateAllocatedBatchDto
+{
+    public Guid AllocationId { get; set; }
+    public Guid BatchId { get; set; }
+    public string BatchNo { get; set; } = "";
+    public DateTime? ManufacturedDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    public string? StorageLocationCode { get; set; }
+    public string? StorageLocationName { get; set; }
+    public decimal AllocatedQuantity { get; set; }
+}
+
 public class GateLookupItemDto
 {
     public Guid RequestItemId { get; set; }
@@ -57,6 +69,7 @@ public class GateLookupItemDto
     public decimal? ConfirmedQuantity { get; set; }
     public decimal? AvailableStock { get; set; } // for OUT
     public bool StockSufficient { get; set; } // for OUT: AvailableStock >= ApprovedQuantity
+    public List<GateAllocatedBatchDto> AllocatedBatches { get; set; } = new();
 }
 
 public class GateTransactionDetailDto
@@ -87,6 +100,11 @@ public class ConfirmGateItemDto
 {
     public Guid RequestItemId { get; set; }
     public decimal ConfirmedQuantity { get; set; }
+    public string? BatchNo { get; set; }
+    public string? SupplierBatchRef { get; set; }
+    public DateTime? ManufacturedDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    public Guid? StorageLocationId { get; set; }
 }
 
 // ─── Confirm Response DTO ────────────────────────────────────────────────────

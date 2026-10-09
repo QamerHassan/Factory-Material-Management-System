@@ -30,6 +30,10 @@ public partial class MaterialRequest
     public DateTime? SubmittedAt { get; set; }
 
     public DateTime? CompletedAt { get; set; }
+    
+    public DateTime? ExpiresAt { get; set; }
+
+    public string? GateVarianceRemarks { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

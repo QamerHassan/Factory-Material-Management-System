@@ -29,7 +29,8 @@ public class InventoryService : IInventoryService
     {
         var activeMaterials = await _db.Materials
             .AsNoTracking()
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
+                .ThenInclude(s => s.Batch)
             .Where(m => m.IsActive)
             .ToListAsync();
 
@@ -39,8 +40,10 @@ public class InventoryService : IInventoryService
 
         foreach (var mat in activeMaterials)
         {
-            var qty = mat.InventoryStock?.Quantity ?? 0m;
-            var status = StockStatus.Compute(qty, mat.MinimumStock, mat.MaximumStock);
+            var usableQty = mat.StockRows
+                .Where(r => r.Batch == null || r.Batch.Status == "AVAILABLE" || r.Batch.Status == "LEGACY")
+                .Sum(r => r.Quantity);
+            var status = StockStatus.Compute(usableQty, mat.MinimumStock, mat.MaximumStock);
             if (status == StockStatus.OutOfStock)
                 outCount++;
             else if (status == StockStatus.Low)
@@ -84,7 +87,8 @@ public class InventoryService : IInventoryService
             .AsNoTracking()
             .Include(m => m.Category)
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
+                .ThenInclude(s => s.Batch)
             .AsQueryable();
 
         if (!filter.IncludeInactive)
@@ -136,8 +140,14 @@ public class InventoryService : IInventoryService
         // Map to StockItemDto
         var items = materials.Select(m =>
         {
-            var qty = m.InventoryStock?.Quantity ?? 0m;
-            var status = StockStatus.Compute(qty, m.MinimumStock, m.MaximumStock);
+            var reservedQty = m.StockRows.Sum(r => r.ReservedQuantity);
+            var qty = m.StockRows.Sum(r => r.Quantity);
+            var usableQty = m.StockRows
+                .Where(r => (r.Batch == null || r.Batch.Status == "AVAILABLE" || r.Batch.Status == "LEGACY") &&
+                            (r.Batch == null || r.Batch.ExpiryDate == null || r.Batch.ExpiryDate > DateTime.UtcNow))
+                .Sum(r => r.AvailableQuantity);
+            var availableQty = usableQty;
+            var status = StockStatus.Compute(usableQty, m.MinimumStock, m.MaximumStock);
             pendingInMap.TryGetValue(m.Id, out var pendIn);
             pendingOutMap.TryGetValue(m.Id, out var pendOut);
             lastMovements.TryGetValue(m.Id, out var lastAt);
@@ -153,6 +163,8 @@ public class InventoryService : IInventoryService
                 UnitName = m.Unit?.Name ?? "",
                 UnitAbbreviation = m.Unit?.Abbreviation ?? "",
                 QuantityOnHand = qty,
+                ReservedQuantity = reservedQty,
+                AvailableQuantity = availableQty,
                 MinimumStock = m.MinimumStock,
                 MaximumStock = m.MaximumStock,
                 Status = status,
@@ -202,11 +214,11 @@ public class InventoryService : IInventoryService
             .AsNoTracking()
             .Include(m => m.Category)
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .FirstOrDefaultAsync(m => m.Id == materialId)
             ?? throw new KeyNotFoundException($"Material with ID '{materialId}' not found.");
 
-        var qtyOnHand = mat.InventoryStock?.Quantity ?? 0m;
+        var qtyOnHand = mat.StockRows.Sum(r => r.Quantity);
         var status = StockStatus.Compute(qtyOnHand, mat.MinimumStock, mat.MaximumStock);
 
         // Last 10 movements
@@ -273,7 +285,8 @@ public class InventoryService : IInventoryService
             QuantityOnHand = qtyOnHand,
             Status = status,
             LastMovements = lastMovements,
-            DailyMovementCounts = dailyCounts
+            DailyMovementCounts = dailyCounts,
+            Batches = await GetMaterialBatchesAsync(materialId)
         };
     }
 
@@ -302,6 +315,7 @@ public class InventoryService : IInventoryService
             .AsNoTracking()
             .Include(t => t.PerformedByNavigation)
             .Include(t => t.Request)
+            .Include(t => t.Batch)
             .Where(t => t.MaterialId == materialId);
 
         if (query.From.HasValue)
@@ -321,20 +335,21 @@ public class InventoryService : IInventoryService
             .ToListAsync();
 
         var rows = new List<LedgerRowDto>();
-        decimal previousQtyAfter = openingBalance;
+        var batchPrevAfter = new Dictionary<(Guid BatchId, Guid? LocationId), decimal>();
 
         for (int i = 0; i < transactions.Count; i++)
         {
             var tx = transactions[i];
+            var key = (tx.BatchId, tx.LocationId);
             bool chainBreak = false;
 
-            if (i == 0)
+            if (!batchPrevAfter.TryGetValue(key, out var prevAfter))
             {
-                chainBreak = query.From.HasValue && tx.QuantityBefore != openingBalance;
+                chainBreak = query.From.HasValue ? false : tx.QuantityBefore != 0m;
             }
             else
             {
-                chainBreak = tx.QuantityBefore != previousQtyAfter;
+                chainBreak = tx.QuantityBefore != prevAfter;
             }
 
             rows.Add(new LedgerRowDto
@@ -351,10 +366,11 @@ public class InventoryService : IInventoryService
                 RequestNo = tx.Request?.RequestNo,
                 PerformedById = tx.PerformedBy,
                 PerformedByName = tx.PerformedByNavigation?.FullName ?? "",
-                ChainBreak = chainBreak
+                ChainBreak = chainBreak,
+                BatchStatus = tx.Batch?.Status
             });
 
-            previousQtyAfter = tx.QuantityAfter;
+            batchPrevAfter[key] = tx.QuantityAfter;
         }
 
         var closingBalance = rows.Count > 0 ? rows.Last().QuantityAfter : openingBalance;
@@ -476,11 +492,11 @@ public class InventoryService : IInventoryService
 
     public async Task<ReconcileResultDto> ReconcileInventoryAsync(Guid adminUserId, string? clientIp)
     {
-        // 1. Fetch materials, inventory_stock, and transactions
+        // 1. Fetch materials, per-(batch,location) stock rows, and all transactions ordered by seq
         var materials = await _db.Materials
             .AsNoTracking()
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .ToListAsync();
 
         var allTransactions = await _db.InventoryTransactions
@@ -488,32 +504,54 @@ public class InventoryService : IInventoryService
             .OrderBy(t => t.Seq)
             .ToListAsync();
 
-        var txByMaterial = allTransactions.GroupBy(t => t.MaterialId).ToDictionary(g => g.Key, g => g.ToList());
+        // Group transactions by (BatchId, LocationId) for per-row ledger continuity checks
+        var txByBatchLoc = allTransactions
+            .GroupBy(t => (t.BatchId, t.LocationId))
+            .ToDictionary(g => g.Key, g => g.OrderBy(t => t.Seq).ToList());
+
+        // Group transactions by MaterialId for material-level balance check
+        var txByMaterial = allTransactions
+            .GroupBy(t => t.MaterialId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        // Group ACTIVE allocations for reservation consistency checks
+        var activeAllocations = await _db.RequestItemBatchAllocations
+            .AsNoTracking()
+            .Where(a => a.Status == "ACTIVE")
+            .ToListAsync();
+
+        var activeAllocByStockId = activeAllocations
+            .Where(a => a.StockId.HasValue)
+            .GroupBy(a => a.StockId!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Quantity));
 
         var problems = new List<ReconcileProblemDto>();
 
         foreach (var mat in materials)
         {
-            var stock = mat.InventoryStock;
-            txByMaterial.TryGetValue(mat.Id, out var txs);
-            txs ??= new List<InventoryTransaction>();
+            txByMaterial.TryGetValue(mat.Id, out var matTxs);
+            matTxs ??= new List<InventoryTransaction>();
+
+            // --- Material-level balance: SUM(stock_rows) must equal ledger balance ---
+            var stockTotal = mat.StockRows.Sum(r => r.Quantity);
 
             decimal ledgerBalance = 0m;
-            foreach (var t in txs)
+            foreach (var t in matTxs)
             {
                 if (t.TransactionType == "IN")
                     ledgerBalance += t.Quantity;
                 else if (t.TransactionType == "OUT")
                     ledgerBalance -= t.Quantity;
+                else if (t.TransactionType == "WASTAGE")
+                    ledgerBalance -= t.Quantity;
                 else if (t.TransactionType == "ADJUSTMENT")
                     ledgerBalance += (t.QuantityAfter - t.QuantityBefore);
             }
 
-            var stockQty = stock?.Quantity ?? 0m;
-            var diff = stockQty - ledgerBalance;
+            var diff = stockTotal - ledgerBalance;
 
-            // Scenario: Missing stock row when transactions exist
-            if (stock == null && txs.Count > 0)
+            // Missing stock rows when transactions exist
+            if (!mat.StockRows.Any() && matTxs.Count > 0)
             {
                 problems.Add(new ReconcileProblemDto
                 {
@@ -525,12 +563,12 @@ public class InventoryService : IInventoryService
                     LedgerBalance = ledgerBalance,
                     Difference = -ledgerBalance,
                     ProblemType = "MISSING_STOCK_ROW",
-                    Description = "Material has ledger transactions but no inventory_stock row."
+                    Description = "Material has ledger transactions but no inventory_stock rows."
                 });
             }
 
-            // Scenario: Stock row exists with non-zero quantity but NO ledger rows
-            if ((stock != null && stock.Quantity != 0m) && txs.Count == 0)
+            // Stock rows exist with non-zero total but NO ledger rows
+            if (mat.StockRows.Any() && stockTotal != 0m && matTxs.Count == 0)
             {
                 problems.Add(new ReconcileProblemDto
                 {
@@ -538,16 +576,16 @@ public class InventoryService : IInventoryService
                     MaterialCode = mat.MaterialCode,
                     MaterialName = mat.Name,
                     UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
-                    StockQuantity = stock.Quantity,
+                    StockQuantity = stockTotal,
                     LedgerBalance = 0m,
-                    Difference = stock.Quantity,
+                    Difference = stockTotal,
                     ProblemType = "ORPHAN_STOCK_ROW",
                     Description = "inventory_stock has positive balance but no transactions exist in the ledger."
                 });
             }
 
-            // Scenario: Negative stock
-            if (stock != null && stock.Quantity < 0m)
+            // Negative stock
+            if (stockTotal < 0m)
             {
                 problems.Add(new ReconcileProblemDto
                 {
@@ -555,16 +593,16 @@ public class InventoryService : IInventoryService
                     MaterialCode = mat.MaterialCode,
                     MaterialName = mat.Name,
                     UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
-                    StockQuantity = stock.Quantity,
+                    StockQuantity = stockTotal,
                     LedgerBalance = ledgerBalance,
                     Difference = diff,
                     ProblemType = "NEGATIVE_STOCK",
-                    Description = $"Negative stock balance detected: {stock.Quantity}."
+                    Description = $"Negative stock balance detected: {stockTotal}."
                 });
             }
 
-            // Scenario: Balance mismatch
-            if (stock != null && stock.Quantity != ledgerBalance)
+            // Balance mismatch (stock SUM vs ledger sum)
+            if (mat.StockRows.Any() && stockTotal != ledgerBalance)
             {
                 problems.Add(new ReconcileProblemDto
                 {
@@ -572,18 +610,54 @@ public class InventoryService : IInventoryService
                     MaterialCode = mat.MaterialCode,
                     MaterialName = mat.Name,
                     UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
-                    StockQuantity = stock.Quantity,
+                    StockQuantity = stockTotal,
                     LedgerBalance = ledgerBalance,
                     Difference = diff,
                     ProblemType = "BALANCE_MISMATCH",
-                    Description = $"Stock balance ({stock.Quantity}) does not match ledger balance ({ledgerBalance}). Difference: {diff}."
+                    Description = $"Stock total ({stockTotal}) does not match ledger balance ({ledgerBalance}). Difference: {diff}."
                 });
             }
 
-            // Scenario: Chain break verification
-            if (txs.Count > 0)
+            // --- Per-batch stock vs ledger sum check ---
+            foreach (var stockRow in mat.StockRows)
             {
-                if (txs[0].QuantityBefore != 0m)
+                var key = (stockRow.BatchId, stockRow.LocationId);
+                decimal batchLedgerSum = 0m;
+                if (txByBatchLoc.TryGetValue(key, out var bTxs))
+                {
+                    foreach (var t in bTxs)
+                    {
+                        if (t.TransactionType == "IN")
+                            batchLedgerSum += t.Quantity;
+                        else if (t.TransactionType == "OUT" || t.TransactionType == "WASTAGE")
+                            batchLedgerSum -= t.Quantity;
+                        else if (t.TransactionType == "ADJUSTMENT")
+                            batchLedgerSum += (t.QuantityAfter - t.QuantityBefore);
+                    }
+                }
+
+                if (stockRow.Quantity != batchLedgerSum)
+                {
+                    var batchDiff = stockRow.Quantity - batchLedgerSum;
+                    problems.Add(new ReconcileProblemDto
+                    {
+                        MaterialId = mat.Id,
+                        MaterialCode = mat.MaterialCode,
+                        MaterialName = mat.Name,
+                        UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
+                        StockQuantity = stockRow.Quantity,
+                        LedgerBalance = batchLedgerSum,
+                        Difference = batchDiff,
+                        ProblemType = "BATCH_BALANCE_MISMATCH",
+                        Description = $"Batch {stockRow.Batch?.BatchNo ?? stockRow.BatchId.ToString()} (Loc {stockRow.LocationId}): stock quantity ({stockRow.Quantity}) does not match batch ledger balance ({batchLedgerSum}). Difference: {batchDiff}."
+                    });
+                }
+            }
+
+            // Phase B2: Check RESERVATION_EXCESS and RESERVATION_DRIFT for each stock row
+            foreach (var row in mat.StockRows)
+            {
+                if (row.ReservedQuantity > row.Quantity)
                 {
                     problems.Add(new ReconcileProblemDto
                     {
@@ -591,19 +665,66 @@ public class InventoryService : IInventoryService
                         MaterialCode = mat.MaterialCode,
                         MaterialName = mat.Name,
                         UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
-                        StockQuantity = stockQty,
+                        StockQuantity = row.Quantity,
+                        LedgerBalance = row.ReservedQuantity,
+                        Difference = row.ReservedQuantity - row.Quantity,
+                        ProblemType = "RESERVATION_EXCESS",
+                        Description = $"Stock row {row.Id} for Material {mat.MaterialCode} has reserved_quantity ({row.ReservedQuantity:F3}) exceeding physical quantity ({row.Quantity:F3})."
+                    });
+                }
+
+                activeAllocByStockId.TryGetValue(row.Id, out var activeSum);
+                if (row.ReservedQuantity != activeSum)
+                {
+                    problems.Add(new ReconcileProblemDto
+                    {
+                        MaterialId = mat.Id,
+                        MaterialCode = mat.MaterialCode,
+                        MaterialName = mat.Name,
+                        UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
+                        StockQuantity = row.Quantity,
+                        LedgerBalance = activeSum,
+                        Difference = row.ReservedQuantity - activeSum,
+                        ProblemType = "RESERVATION_DRIFT",
+                        Description = $"Stock row {row.Id} for Material {mat.MaterialCode} has reserved_quantity ({row.ReservedQuantity:F3}) differing from sum of active allocations ({activeSum:F3})."
+                    });
+                }
+            }
+
+            // --- Per-batch ledger running-balance continuity check ---
+            var matBatchKeys = matTxs
+                .Select(t => (t.BatchId, t.LocationId))
+                .Distinct();
+
+            foreach (var key in matBatchKeys)
+            {
+                if (!txByBatchLoc.TryGetValue(key, out var bTxs) || bTxs.Count == 0)
+                    continue;
+
+                var orderedBatchTxs = bTxs.OrderBy(t => t.Seq).ToList();
+                var batchNo = orderedBatchTxs[0].Batch?.BatchNo ?? key.BatchId.ToString();
+
+                if (orderedBatchTxs[0].QuantityBefore != 0m)
+                {
+                    problems.Add(new ReconcileProblemDto
+                    {
+                        MaterialId = mat.Id,
+                        MaterialCode = mat.MaterialCode,
+                        MaterialName = mat.Name,
+                        UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
+                        StockQuantity = stockTotal,
                         LedgerBalance = ledgerBalance,
                         Difference = diff,
                         ProblemType = "CHAIN_BREAK",
-                        Description = $"Initial transaction does not start from 0: QuantityBefore = {txs[0].QuantityBefore}.",
-                        FirstBrokenSeq = txs[0].Seq
+                        Description = $"Batch {batchNo} (Loc {key.LocationId}): initial transaction does not start from 0: QuantityBefore = {orderedBatchTxs[0].QuantityBefore}.",
+                        FirstBrokenSeq = orderedBatchTxs[0].Seq
                     });
                 }
                 else
                 {
-                    for (int i = 1; i < txs.Count; i++)
+                    for (int i = 1; i < orderedBatchTxs.Count; i++)
                     {
-                        if (txs[i].QuantityBefore != txs[i - 1].QuantityAfter)
+                        if (orderedBatchTxs[i].QuantityBefore != orderedBatchTxs[i - 1].QuantityAfter)
                         {
                             problems.Add(new ReconcileProblemDto
                             {
@@ -611,14 +732,14 @@ public class InventoryService : IInventoryService
                                 MaterialCode = mat.MaterialCode,
                                 MaterialName = mat.Name,
                                 UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
-                                StockQuantity = stockQty,
+                                StockQuantity = stockTotal,
                                 LedgerBalance = ledgerBalance,
                                 Difference = diff,
                                 ProblemType = "CHAIN_BREAK",
-                                Description = $"Ledger chain continuity broken at transaction seq {txs[i].Seq}: QuantityBefore ({txs[i].QuantityBefore}) != previous QuantityAfter ({txs[i - 1].QuantityAfter}).",
-                                FirstBrokenSeq = txs[i].Seq
+                                Description = $"Batch {batchNo} (Loc {key.LocationId}): ledger chain broken at seq {orderedBatchTxs[i].Seq}: Before ({orderedBatchTxs[i].QuantityBefore}) != prev After ({orderedBatchTxs[i - 1].QuantityAfter}).",
+                                FirstBrokenSeq = orderedBatchTxs[i].Seq
                             });
-                            break; // Log first broken seq per material
+                            break;
                         }
                     }
                 }
@@ -629,7 +750,7 @@ public class InventoryService : IInventoryService
         var status = mismatchCount == 0 ? "CLEAN" : "MISMATCHES";
         var reconciledAt = DateTime.UtcNow;
 
-        // Write ONE audit_logs row for the reconcile run (read-only regarding stock/ledger)
+        // Write ONE audit_logs row for the reconcile run
         var auditRow = new AuditLog
         {
             Id = Guid.NewGuid(),
@@ -651,7 +772,8 @@ public class InventoryService : IInventoryService
         _db.AuditLogs.Add(auditRow);
         await _db.SaveChangesAsync();
 
-        _logger.LogInformation("Inventory reconciliation completed by admin {AdminId}: {Status}, {Checked} materials checked, {Mismatches} mismatches found.",
+        _logger.LogInformation(
+            "Inventory reconciliation completed by admin {AdminId}: {Status}, {Checked} materials checked, {Mismatches} mismatches found.",
             adminUserId, status, materials.Count, mismatchCount);
 
         return new ReconcileResultDto
@@ -712,5 +834,381 @@ public class InventoryService : IInventoryService
         }
 
         return result;
+    }
+
+    public async Task<List<MaterialBatchDto>> GetMaterialBatchesAsync(Guid materialId)
+    {
+        var mat = await _db.Materials
+            .AsNoTracking()
+            .Include(m => m.Unit)
+            .FirstOrDefaultAsync(m => m.Id == materialId)
+            ?? throw new KeyNotFoundException($"Material {materialId} not found.");
+
+        var batches = await _db.MaterialBatches
+            .AsNoTracking()
+            .Include(b => b.SourceRequest)
+            .Include(b => b.StockRows)
+            .Where(b => b.MaterialId == materialId)
+            .OrderBy(b => b.ExpiryDate ?? DateTime.MaxValue)
+            .ThenBy(b => b.CreatedAt)
+            .ToListAsync();
+
+        var locationIds = batches.SelectMany(b => b.StockRows).Select(s => s.LocationId).Where(l => l.HasValue).Select(l => l!.Value).Distinct().ToList();
+        var locations = await _db.StorageLocations
+            .AsNoTracking()
+            .Where(l => locationIds.Contains(l.Id))
+            .ToDictionaryAsync(l => l.Id);
+
+        return batches.Select(b =>
+        {
+            var primaryStock = b.StockRows.FirstOrDefault();
+            StorageLocation? loc = null;
+            if (primaryStock?.LocationId.HasValue == true)
+            {
+                locations.TryGetValue(primaryStock.LocationId.Value, out loc);
+            }
+
+            return new MaterialBatchDto
+            {
+                Id = b.Id,
+                MaterialId = b.MaterialId,
+                MaterialCode = mat.MaterialCode,
+                MaterialName = mat.Name,
+                UnitAbbreviation = mat.Unit?.Abbreviation ?? "",
+                BatchNo = b.BatchNo,
+                SupplierBatchRef = b.SupplierBatchRef,
+                Status = b.Status,
+                ManufacturedDate = b.ManufacturedDate,
+                ExpiryDate = b.ExpiryDate,
+                QuantityOnHand = b.StockRows.Sum(s => s.Quantity),
+                ReservedQuantity = b.StockRows.Sum(s => s.ReservedQuantity),
+                AvailableQuantity = b.StockRows.Sum(s => s.Quantity - s.ReservedQuantity),
+                StorageLocationId = primaryStock?.LocationId,
+                StorageLocationName = loc?.Name,
+                StorageLocationCode = loc?.Code,
+                SourceRequestId = b.SourceRequestId,
+                SourceRequestNo = b.SourceRequest?.RequestNo,
+                CreatedAt = b.CreatedAt
+            };
+        }).ToList();
+    }
+
+    public async Task<List<MaterialBatchDto>> GetExpiredBatchesAsync()
+    {
+        var expiredBatches = await _db.MaterialBatches
+            .AsNoTracking()
+            .Include(b => b.Material)
+                .ThenInclude(m => m.Unit)
+            .Include(b => b.SourceRequest)
+            .Include(b => b.StockRows)
+            .Where(b => b.Status == "EXPIRED" || (b.ExpiryDate != null && b.ExpiryDate < DateTime.UtcNow && b.Status != "DISPOSED" && b.Status != "DEPLETED"))
+            .OrderBy(b => b.ExpiryDate)
+            .ToListAsync();
+
+        var locationIds = expiredBatches.SelectMany(b => b.StockRows).Select(s => s.LocationId).Where(l => l.HasValue).Select(l => l!.Value).Distinct().ToList();
+        var locations = await _db.StorageLocations
+            .AsNoTracking()
+            .Where(l => locationIds.Contains(l.Id))
+            .ToDictionaryAsync(l => l.Id);
+
+        return expiredBatches.Select(b =>
+        {
+            var primaryStock = b.StockRows.FirstOrDefault();
+            StorageLocation? loc = null;
+            if (primaryStock?.LocationId.HasValue == true)
+            {
+                locations.TryGetValue(primaryStock.LocationId.Value, out loc);
+            }
+
+            return new MaterialBatchDto
+            {
+                Id = b.Id,
+                MaterialId = b.MaterialId,
+                MaterialCode = b.Material?.MaterialCode ?? "",
+                MaterialName = b.Material?.Name ?? "",
+                UnitAbbreviation = b.Material?.Unit?.Abbreviation ?? "",
+                BatchNo = b.BatchNo,
+                SupplierBatchRef = b.SupplierBatchRef,
+                Status = b.Status,
+                ManufacturedDate = b.ManufacturedDate,
+                ExpiryDate = b.ExpiryDate,
+                QuantityOnHand = b.StockRows.Sum(s => s.Quantity),
+                ReservedQuantity = b.StockRows.Sum(s => s.ReservedQuantity),
+                AvailableQuantity = b.StockRows.Sum(s => s.Quantity - s.ReservedQuantity),
+                StorageLocationId = primaryStock?.LocationId,
+                StorageLocationName = loc?.Name,
+                StorageLocationCode = loc?.Code,
+                SourceRequestId = b.SourceRequestId,
+                SourceRequestNo = b.SourceRequest?.RequestNo,
+                CreatedAt = b.CreatedAt
+            };
+        }).Where(b => b.QuantityOnHand > 0).ToList();
+    }
+
+    public async Task<List<MaterialBatchDto>> GetExpiringBatchesAsync(int days = 7)
+    {
+        var now = DateTime.UtcNow;
+        var threshold = now.AddDays(days);
+
+        var expiringBatches = await _db.MaterialBatches
+            .AsNoTracking()
+            .Include(b => b.Material)
+                .ThenInclude(m => m.Unit)
+            .Include(b => b.SourceRequest)
+            .Include(b => b.StockRows)
+            .Where(b => (b.Status == "AVAILABLE" || b.Status == "LEGACY") &&
+                        b.ExpiryDate != null &&
+                        b.ExpiryDate >= now &&
+                        b.ExpiryDate <= threshold)
+            .OrderBy(b => b.ExpiryDate)
+            .ToListAsync();
+
+        var locationIds = expiringBatches.SelectMany(b => b.StockRows).Select(s => s.LocationId).Where(l => l.HasValue).Select(l => l!.Value).Distinct().ToList();
+        var locations = await _db.StorageLocations
+            .AsNoTracking()
+            .Where(l => locationIds.Contains(l.Id))
+            .ToDictionaryAsync(l => l.Id);
+
+        return expiringBatches.Select(b =>
+        {
+            var primaryStock = b.StockRows.FirstOrDefault();
+            StorageLocation? loc = null;
+            if (primaryStock?.LocationId.HasValue == true)
+            {
+                locations.TryGetValue(primaryStock.LocationId.Value, out loc);
+            }
+
+            return new MaterialBatchDto
+            {
+                Id = b.Id,
+                MaterialId = b.MaterialId,
+                MaterialCode = b.Material?.MaterialCode ?? "",
+                MaterialName = b.Material?.Name ?? "",
+                UnitAbbreviation = b.Material?.Unit?.Abbreviation ?? "",
+                BatchNo = b.BatchNo,
+                SupplierBatchRef = b.SupplierBatchRef,
+                Status = b.Status,
+                ManufacturedDate = b.ManufacturedDate,
+                ExpiryDate = b.ExpiryDate,
+                QuantityOnHand = b.StockRows.Sum(s => s.Quantity),
+                ReservedQuantity = b.StockRows.Sum(s => s.ReservedQuantity),
+                AvailableQuantity = b.StockRows.Sum(s => s.Quantity - s.ReservedQuantity),
+                StorageLocationId = primaryStock?.LocationId,
+                StorageLocationName = loc?.Name,
+                StorageLocationCode = loc?.Code,
+                SourceRequestId = b.SourceRequestId,
+                SourceRequestNo = b.SourceRequest?.RequestNo,
+                CreatedAt = b.CreatedAt
+            };
+        }).Where(b => b.QuantityOnHand > 0).ToList();
+    }
+
+    public async Task<MaterialBatchDto> ReleaseBatchAsync(Guid batchId, Guid managerId, string? clientIp)
+    {
+        var batch = await _db.MaterialBatches
+            .Include(b => b.Material)
+                .ThenInclude(m => m.Unit)
+            .Include(b => b.StockRows)
+            .Include(b => b.SourceRequest)
+            .FirstOrDefaultAsync(b => b.Id == batchId)
+            ?? throw new KeyNotFoundException($"Batch with ID '{batchId}' not found.");
+
+        if (batch.Status != "QUARANTINE")
+        {
+            throw new InvalidOperationException($"Only batches in QUARANTINE status can be released. Current status: '{batch.Status}'.");
+        }
+
+        var oldStatus = batch.Status;
+        batch.Status = "AVAILABLE";
+        batch.UpdatedAt = DateTime.UtcNow;
+
+        _db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            Action = "BATCH_RELEASE",
+            EntityName = "MaterialBatch",
+            EntityId = batch.Id,
+            UserId = managerId,
+            IpAddress = clientIp,
+            OldValues = System.Text.Json.JsonSerializer.Serialize(new { status = oldStatus }),
+            NewValues = System.Text.Json.JsonSerializer.Serialize(new { status = "AVAILABLE" }),
+            CreatedAt = batch.UpdatedAt
+        });
+
+        _db.Notifications.Add(new Notification
+        {
+            Id = Guid.NewGuid(),
+            UserId = managerId,
+            Title = "Batch Released from Quarantine",
+            Message = $"Batch {batch.BatchNo} for '{batch.Material?.Name}' was released from QUARANTINE and is now AVAILABLE.",
+            NotificationType = "BATCH_STATUS",
+            IsRead = false,
+            CreatedAt = batch.UpdatedAt
+        });
+
+        await _db.SaveChangesAsync();
+
+        var primaryStock = batch.StockRows.FirstOrDefault();
+        StorageLocation? loc = null;
+        if (primaryStock?.LocationId.HasValue == true)
+        {
+            loc = await _db.StorageLocations.FirstOrDefaultAsync(l => l.Id == primaryStock.LocationId.Value);
+        }
+
+        return new MaterialBatchDto
+        {
+            Id = batch.Id,
+            MaterialId = batch.MaterialId,
+            MaterialCode = batch.Material?.MaterialCode ?? "",
+            MaterialName = batch.Material?.Name ?? "",
+            UnitAbbreviation = batch.Material?.Unit?.Abbreviation ?? "",
+            BatchNo = batch.BatchNo,
+            SupplierBatchRef = batch.SupplierBatchRef,
+            Status = batch.Status,
+            ManufacturedDate = batch.ManufacturedDate,
+            ExpiryDate = batch.ExpiryDate,
+            QuantityOnHand = batch.StockRows.Sum(s => s.Quantity),
+            StorageLocationId = primaryStock?.LocationId,
+            StorageLocationName = loc?.Name,
+            StorageLocationCode = loc?.Code,
+            SourceRequestId = batch.SourceRequestId,
+            SourceRequestNo = batch.SourceRequest?.RequestNo,
+            CreatedAt = batch.CreatedAt
+        };
+    }
+
+    public async Task<MaterialBatchDto> DisposeBatchAsync(Guid batchId, decimal quantity, string reason, Guid managerId, string? clientIp)
+    {
+        if (quantity <= 0)
+        {
+            throw new ArgumentException("Disposal quantity must be greater than zero.");
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("Disposal reason is required.");
+        }
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            var batch = await _db.MaterialBatches
+                .Include(b => b.Material)
+                    .ThenInclude(m => m.Unit)
+                .Include(b => b.StockRows)
+                .Include(b => b.SourceRequest)
+                .FirstOrDefaultAsync(b => b.Id == batchId)
+                ?? throw new KeyNotFoundException($"Batch with ID '{batchId}' not found.");
+
+            var currentBatchStock = batch.StockRows.Sum(s => s.Quantity);
+            if (quantity > currentBatchStock)
+            {
+                throw new InvalidOperationException($"Cannot dispose {quantity}: batch only has {currentBatchStock} in stock.");
+            }
+
+            var now = DateTime.UtcNow;
+
+            // Total material stock before across all batches
+            var stockBefore = await _db.InventoryStocks
+                .Where(s => s.MaterialId == batch.MaterialId)
+                .SumAsync(s => s.Quantity);
+
+            decimal runningStock = stockBefore;
+            decimal remainingToDispose = quantity;
+
+            foreach (var stockRow in batch.StockRows.Where(s => s.Quantity > 0).OrderBy(s => s.Id))
+            {
+                if (remainingToDispose <= 0) break;
+
+                var deduct = Math.Min(stockRow.Quantity, remainingToDispose);
+                decimal batchStockBefore = stockRow.Quantity;
+                stockRow.Quantity -= deduct;
+                stockRow.UpdatedAt = now;
+                decimal batchStockAfter = stockRow.Quantity;
+                remainingToDispose -= deduct;
+
+                // Write InventoryTransaction with type WASTAGE (per-batch before and after)
+                var wastageTx = new InventoryTransaction
+                {
+                    Id = Guid.NewGuid(),
+                    MaterialId = batch.MaterialId,
+                    BatchId = batch.Id,
+                    LocationId = stockRow.LocationId,
+                    TransactionType = "WASTAGE",
+                    Quantity = deduct,
+                    QuantityBefore = batchStockBefore,
+                    QuantityAfter = batchStockAfter,
+                    PerformedBy = managerId,
+                    CreatedAt = now
+                };
+                _db.InventoryTransactions.Add(wastageTx);
+            }
+
+            // Check if all stock in batch is now 0
+            if (batch.StockRows.Sum(s => s.Quantity) == 0)
+            {
+                batch.Status = "DISPOSED";
+            }
+            batch.UpdatedAt = now;
+
+            _db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                Action = "BATCH_DISPOSE",
+                EntityName = "MaterialBatch",
+                EntityId = batch.Id,
+                UserId = managerId,
+                IpAddress = clientIp,
+                NewValues = System.Text.Json.JsonSerializer.Serialize(new { disposedQuantity = quantity, batchNo = batch.BatchNo, reason }),
+                CreatedAt = now
+            });
+
+            _db.Notifications.Add(new Notification
+            {
+                Id = Guid.NewGuid(),
+                UserId = managerId,
+                Title = "Batch Disposed (Wastage)",
+                Message = $"Disposed {quantity} from batch {batch.BatchNo} of '{batch.Material?.Name}'. Reason: {reason}",
+                NotificationType = "BATCH_DISPOSAL",
+                IsRead = false,
+                CreatedAt = now
+            });
+
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            var primaryStock = batch.StockRows.FirstOrDefault();
+            StorageLocation? loc = null;
+            if (primaryStock?.LocationId.HasValue == true)
+            {
+                loc = await _db.StorageLocations.FirstOrDefaultAsync(l => l.Id == primaryStock.LocationId.Value);
+            }
+
+            return new MaterialBatchDto
+            {
+                Id = batch.Id,
+                MaterialId = batch.MaterialId,
+                MaterialCode = batch.Material?.MaterialCode ?? "",
+                MaterialName = batch.Material?.Name ?? "",
+                UnitAbbreviation = batch.Material?.Unit?.Abbreviation ?? "",
+                BatchNo = batch.BatchNo,
+                SupplierBatchRef = batch.SupplierBatchRef,
+                Status = batch.Status,
+                ManufacturedDate = batch.ManufacturedDate,
+                ExpiryDate = batch.ExpiryDate,
+                QuantityOnHand = batch.StockRows.Sum(s => s.Quantity),
+                StorageLocationId = primaryStock?.LocationId,
+                StorageLocationName = loc?.Name,
+                StorageLocationCode = loc?.Code,
+                SourceRequestId = batch.SourceRequestId,
+                SourceRequestNo = batch.SourceRequest?.RequestNo,
+                CreatedAt = batch.CreatedAt
+            };
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 }

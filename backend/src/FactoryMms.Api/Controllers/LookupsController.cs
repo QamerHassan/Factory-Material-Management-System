@@ -96,4 +96,28 @@ public class LookupsController : ControllerBase
         var result = await _lookupService.GetDriversAsync();
         return Ok(ApiResponse<List<LookupDto>>.Ok(result));
     }
+
+    /// <summary>
+    /// Gets active customers (retail shops, distributors, event orders) for dropdown selection.
+    /// </summary>
+    [HttpGet("customers")]
+    [ProducesResponseType(typeof(ApiResponse<List<LookupDto>>), 200)]
+    [ProducesResponseType(typeof(ErrorResponse), 401)]
+    public async Task<IActionResult> GetCustomers()
+    {
+        var result = await _lookupService.GetCustomersAsync();
+        return Ok(ApiResponse<List<LookupDto>>.Ok(result));
+    }
+
+    /// <summary>
+    /// Gets active storage locations for dropdown selection.
+    /// </summary>
+    [HttpGet("storage-locations")]
+    [ProducesResponseType(typeof(ApiResponse<List<LookupDto>>), 200)]
+    [ProducesResponseType(typeof(ErrorResponse), 401)]
+    public async Task<IActionResult> GetStorageLocations()
+    {
+        var result = await _lookupService.GetStorageLocationsAsync();
+        return Ok(ApiResponse<List<LookupDto>>.Ok(result));
+    }
 }

@@ -38,7 +38,6 @@ public class Phase9AiTests : IClassFixture<WebApplicationFactory<Program>>
 
     public Phase9AiTests(WebApplicationFactory<Program> factory)
     {
-        Environment.SetEnvironmentVariable("DB_PASSWORD", "8ETj7@Zv");
         Environment.SetEnvironmentVariable("JWT_SECRET", "super_secret_jwt_key_factory_material_tracking_system_2026_secure!");
         Environment.SetEnvironmentVariable("SWAGGER_ENABLED", "true");
 
@@ -441,8 +440,9 @@ public class Phase9AiTests : IClassFixture<WebApplicationFactory<Program>>
         respInvalid.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // 3. Valid key direct -> 200
-        var validKey = Environment.GetEnvironmentVariable("AI_SERVICE_API_KEY") ?? "factory-material-ai-internal-key-2026";
+        var validKey = Environment.GetEnvironmentVariable("AI_SERVICE_API_KEY") ?? "test_ai_key_secure_random_32_chars_2026";
         var reqValid = new HttpRequestMessage(HttpMethod.Get, "/ai/status");
+
         reqValid.Headers.Add("X-AI-Service-Key", validKey);
         var respValid = await http.SendAsync(reqValid);
         respValid.StatusCode.Should().Be(HttpStatusCode.OK);

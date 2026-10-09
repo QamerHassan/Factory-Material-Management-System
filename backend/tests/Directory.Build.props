@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    Isolate test build output to .artifacts-test so dotnet test can build and
+    run while the dev backend (FactoryMms.Api) is running and has its bin/Debug
+    DLLs locked.  ArtifactsPath must be set in Directory.Build.props (not in a
+    .csproj file) due to MSBuild ordering constraints (NETSDK1199).
+  -->
+  <PropertyGroup>
+    <ArtifactsPath>$(MSBuildThisFileDirectory).artifacts-test</ArtifactsPath>
+  </PropertyGroup>
+</Project>

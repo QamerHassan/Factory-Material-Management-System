@@ -17,6 +17,7 @@ public static class RequestStatus
     public const string ReadyForGate       = "READY_FOR_GATE";
     public const string Completed          = "COMPLETED";
     public const string Cancelled          = "CANCELLED";
+    public const string Expired            = "EXPIRED";
 }
 
 public static class RequestType
@@ -114,6 +115,31 @@ public class CancelRequestDto
     public string Reason { get; set; } = "";
 }
 
+public class ResubmitRequestDto
+{
+    public string? Reason { get; set; }
+    public List<RequestItemInputDto>? Items { get; set; }
+}
+
+public class GateVarianceItemDto
+{
+    public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = "";
+    public string MaterialName { get; set; } = "";
+    public decimal CheckerQuantity { get; set; }
+    public decimal GateQuantity { get; set; }
+    public decimal VariancePercent { get; set; }
+    public decimal AllowedTolerancePercent { get; set; }
+}
+
+public class GateVarianceResultDto
+{
+    public string Error { get; set; } = "Gate variance exceeds allowed tolerance";
+    public string RequestStatus { get; set; } = "PENDING_APPROVAL";
+    public string Message { get; set; } = "Request has been reverted to PENDING_APPROVAL and sent back to manager for re-approval.";
+    public List<GateVarianceItemDto> Variances { get; set; } = new();
+}
+
 // ─── Full response ────────────────────────────────────────────────────────────
 public class MaterialRequestDto
 {
@@ -138,6 +164,8 @@ public class MaterialRequestDto
     public DateTime RequestedAt { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public string? GateVarianceRemarks { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
@@ -204,6 +232,7 @@ public class RequestSummaryDto
     public int ReadyForGate { get; set; }
     public int Completed { get; set; }
     public int Cancelled { get; set; }
+    public int Expired { get; set; }
     public int RejectedCheck { get; set; }
     public int RejectedApproval { get; set; }
     public int TotalIn { get; set; }

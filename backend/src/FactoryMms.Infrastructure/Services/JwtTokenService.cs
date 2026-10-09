@@ -53,6 +53,11 @@ public class JwtTokenService : IJwtTokenService
             claims.Add(new Claim("permission", permission));
         }
 
+        if (user.MustChangePassword)
+        {
+            claims.Add(new Claim("password_change_only", "true"));
+        }
+
         var token = new JwtSecurityToken(
             issuer: issuer,
             audience: audience,

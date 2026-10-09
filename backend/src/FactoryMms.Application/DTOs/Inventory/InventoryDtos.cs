@@ -59,6 +59,8 @@ public class StockItemDto
     public string UnitName { get; set; } = "";
     public string UnitAbbreviation { get; set; } = "";
     public decimal QuantityOnHand { get; set; }
+    public decimal ReservedQuantity { get; set; }
+    public decimal AvailableQuantity { get; set; }
     public decimal MinimumStock { get; set; }
     public decimal? MaximumStock { get; set; }
     public string Status { get; set; } = StockStatus.Ok;
@@ -87,6 +89,7 @@ public class MaterialStockDetailDto
     public string Status { get; set; } = StockStatus.Ok;
     public List<MaterialMovementDto> LastMovements { get; set; } = new();
     public List<DailyMovementCountDto> DailyMovementCounts { get; set; } = new();
+    public List<MaterialBatchDto> Batches { get; set; } = new();
 }
 
 public class MaterialMovementDto
@@ -151,6 +154,8 @@ public class LedgerRowDto
     public Guid PerformedById { get; set; }
     public string PerformedByName { get; set; } = "";
     public bool ChainBreak { get; set; }
+    /// <summary>Status of the batch this transaction belongs to (e.g. AVAILABLE, LEGACY, EXPIRED).</summary>
+    public string? BatchStatus { get; set; }
 }
 
 // ─── Global Ledger Transactions ───────────────────────────────────────────────
@@ -241,3 +246,84 @@ public class ReconcileRunDto
     public int CheckedMaterials { get; set; }
     public int MismatchCount { get; set; }
 }
+
+// ─── Stock Adjustment DTOs ───────────────────────────────────────────────────
+public class StockAdjustmentDto
+{
+    public Guid Id { get; set; }
+    public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = "";
+    public string MaterialName { get; set; } = "";
+    public string UnitAbbreviation { get; set; } = "";
+    public string AdjustmentType { get; set; } = ""; // IN | OUT
+    public decimal Quantity { get; set; }
+    public string Reason { get; set; } = "";
+    public string Status { get; set; } = ""; // PENDING | APPROVED | REJECTED
+    public Guid CreatedBy { get; set; }
+    public string CreatedByName { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public string? DecidedByName { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? DecisionRemarks { get; set; }
+}
+
+public class CreateAdjustmentDto
+{
+    public Guid MaterialId { get; set; }
+    public string AdjustmentType { get; set; } = ""; // IN | OUT
+    public decimal Quantity { get; set; }
+    public string Reason { get; set; } = "";
+}
+
+public class DecideAdjustmentDto
+{
+    public string Action { get; set; } = ""; // APPROVED | REJECTED
+    public string? Remarks { get; set; }
+}
+
+public class StockAdjustmentFilterParams
+{
+    public string? Status { get; set; } // PENDING, APPROVED, REJECTED
+    public string? Type { get; set; }   // IN, OUT
+    public Guid? MaterialId { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+// ─── Material Batch DTOs ─────────────────────────────────────────────────────
+public class MaterialBatchDto
+{
+    public Guid Id { get; set; }
+    public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = "";
+    public string MaterialName { get; set; } = "";
+    public string UnitAbbreviation { get; set; } = "";
+    public string BatchNo { get; set; } = "";
+    public string? SupplierBatchRef { get; set; }
+    public string Status { get; set; } = "AVAILABLE"; // AVAILABLE, QUARANTINE, EXPIRED, DEPLETED, DISPOSED, LEGACY
+    public DateTime? ManufacturedDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    public decimal QuantityOnHand { get; set; }
+    public decimal ReservedQuantity { get; set; }
+    public decimal AvailableQuantity { get; set; }
+    public Guid? StorageLocationId { get; set; }
+    public string? StorageLocationName { get; set; }
+    public string? StorageLocationCode { get; set; }
+    public Guid? SourceRequestId { get; set; }
+    public string? SourceRequestNo { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class DisposeBatchDto
+{
+    public decimal Quantity { get; set; }
+    public string Reason { get; set; } = "";
+}
+
+public class ReleaseBatchDto
+{
+    public string? Remarks { get; set; }
+}
+
+

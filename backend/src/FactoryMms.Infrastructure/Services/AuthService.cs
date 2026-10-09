@@ -128,6 +128,7 @@ public class AuthService : IAuthService
                 FullName = user.FullName,
                 Phone = user.Phone,
                 IsActive = user.IsActive,
+                MustChangePassword = user.MustChangePassword,
                 Roles = roles,
                 Permissions = permissions
             }
@@ -243,6 +244,7 @@ public class AuthService : IAuthService
                 FullName = user.FullName,
                 Phone = user.Phone,
                 IsActive = user.IsActive,
+                MustChangePassword = user.MustChangePassword,
                 Roles = roles,
                 Permissions = permissions
             }
@@ -291,7 +293,13 @@ public class AuthService : IAuthService
             throw new InvalidCredentialException("Current password is incorrect.");
         }
 
+        if (dto.NewPassword == dto.CurrentPassword)
+        {
+            throw new ArgumentException("New password cannot be the same as the current password.");
+        }
+
         user.PasswordHash = _passwordHasher.HashPassword(dto.NewPassword);
+        user.MustChangePassword = false;
         user.UpdatedAt = DateTime.UtcNow;
 
         // Invalidate all active refresh tokens for the user
@@ -338,6 +346,7 @@ public class AuthService : IAuthService
             FullName = user.FullName,
             Phone = user.Phone,
             IsActive = user.IsActive,
+            MustChangePassword = user.MustChangePassword,
             Roles = user.Roles.Select(r => r.Name).Distinct().ToList(),
             Permissions = user.Roles
                 .SelectMany(r => r.Permissions)
@@ -346,4 +355,66 @@ public class AuthService : IAuthService
                 .ToList()
         };
     }
+
+    public async Task<UserDto> CreateUserAsync(CreateUserDto dto, Guid adminUserId)
+    {
+        var normalizedUsername = dto.Username.Trim();
+        var normalizedEmail = dto.Email.Trim().ToLowerInvariant();
+
+        var existingUser = await _dbContext.Users
+            .AnyAsync(u => u.Username.ToLower() == normalizedUsername.ToLower() || u.Email.ToLower() == normalizedEmail);
+
+        if (existingUser)
+        {
+            throw new ArgumentException("A user with this username or email already exists.");
+        }
+
+        var normalizedRole = dto.Role.Trim().ToUpperInvariant();
+        var role = await _dbContext.Roles
+            .Include(r => r.Permissions)
+            .FirstOrDefaultAsync(r => r.Name == normalizedRole);
+
+        if (role == null)
+        {
+            throw new ArgumentException($"Role '{dto.Role}' is not a valid system role.");
+        }
+
+        var newUser = new User
+        {
+            Id = Guid.NewGuid(),
+            Username = normalizedUsername,
+            Email = normalizedEmail,
+            FullName = dto.FullName.Trim(),
+            Phone = dto.Phone?.Trim(),
+            PasswordHash = _passwordHasher.HashPassword(dto.Password),
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        newUser.Roles.Add(role);
+        _dbContext.Users.Add(newUser);
+        await _dbContext.SaveChangesAsync();
+
+        await _auditLog.LogAsync(
+            action: "USER_CREATED_BY_ADMIN",
+            entityName: "User",
+            entityId: newUser.Id,
+            oldValues: null,
+            newValues: new { userId = newUser.Id, username = newUser.Username, email = newUser.Email, role = role.Name },
+            userId: adminUserId);
+
+        return new UserDto
+        {
+            Id = newUser.Id,
+            Username = newUser.Username,
+            Email = newUser.Email,
+            FullName = newUser.FullName,
+            Phone = newUser.Phone,
+            IsActive = newUser.IsActive,
+            Roles = new List<string> { role.Name },
+            Permissions = role.Permissions.Select(p => p.Name).Distinct().ToList()
+        };
+    }
 }
+

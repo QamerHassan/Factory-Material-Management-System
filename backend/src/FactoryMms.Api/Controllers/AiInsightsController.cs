@@ -90,7 +90,7 @@ public class AiInsightsController : ControllerBase
         var query = _db.Materials
             .AsNoTracking()
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .Where(m => m.IsActive);
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -140,7 +140,7 @@ public class AiInsightsController : ControllerBase
                 MaterialId       = material.Id.ToString(),
                 MaterialCode     = material.MaterialCode,
                 UnitAbbreviation = material.Unit?.Abbreviation ?? "",
-                CurrentStock     = (double)(material.InventoryStock?.Quantity ?? 0m),
+                CurrentStock     = (double)material.StockRows.Sum(s => s.Quantity),
                 MinimumStock     = (double)material.MinimumStock,
                 History          = history,
                 ForecastDays     = forecastDays,
@@ -182,7 +182,7 @@ public class AiInsightsController : ControllerBase
         var material = await _db.Materials
             .AsNoTracking()
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .FirstOrDefaultAsync(m => m.Id == materialId, ct);
 
         if (material is null)
@@ -209,7 +209,7 @@ public class AiInsightsController : ControllerBase
             MaterialId = material.Id.ToString(),
             MaterialCode = material.MaterialCode,
             UnitAbbreviation = material.Unit?.Abbreviation ?? "",
-            CurrentStock = (double)(material.InventoryStock?.Quantity ?? 0m),
+            CurrentStock = (double)material.StockRows.Sum(s => s.Quantity),
             MinimumStock = (double)material.MinimumStock,
             History = history,
             ForecastDays = Math.Clamp(forecastDays, 7, 365),
@@ -237,7 +237,7 @@ public class AiInsightsController : ControllerBase
         var materials = await _db.Materials
             .AsNoTracking()
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .Where(m => m.IsActive)
             .ToListAsync(ct);
 
@@ -253,9 +253,10 @@ public class AiInsightsController : ControllerBase
                          && t.CreatedAt >= cutoff30)
                 .SumAsync(t => (double?)t.Quantity, ct) ?? 0.0;
 
-            var qty = (double)(m.InventoryStock?.Quantity ?? 0m);
+            var stockQty = m.StockRows.Sum(s => s.Quantity);
+            var qty = (double)stockQty;
             var status = StockStatus.Compute(
-                m.InventoryStock?.Quantity ?? 0m,
+                stockQty,
                 m.MinimumStock,
                 m.MaximumStock);
 
@@ -405,7 +406,7 @@ public class AiInsightsController : ControllerBase
                     .ThenInclude(m => m.Unit)
             .Include(r => r.RequestItems)
                 .ThenInclude(i => i.Material)
-                    .ThenInclude(m => m.InventoryStock)
+                    .ThenInclude(m => m.StockRows)
             .FirstOrDefaultAsync(r => r.Id == body.RequestId, ct);
 
         if (matRequest is null)
@@ -456,7 +457,7 @@ public class AiInsightsController : ControllerBase
             UnitAbbreviation = material.Unit?.Abbreviation ?? "",
             RequestType = requestType,
             RequestedQuantity = requestedQuantity,
-            CurrentStock = (double)(material.InventoryStock?.Quantity ?? 0m),
+            CurrentStock = (double)material.StockRows.Sum(s => s.Quantity),
             MinimumStock = (double)material.MinimumStock,
             MaximumStock = material.MaximumStock.HasValue ? (double?)material.MaximumStock.Value : null,
             AvgDailyOut30d = avgDailyOut,

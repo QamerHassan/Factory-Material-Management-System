@@ -14,7 +14,10 @@ This service is advisory only:
 import hmac
 import os
 import uuid
+from dotenv import load_dotenv
 from fastapi import FastAPI
+
+load_dotenv()  # Load .env file if present (no-op if missing)
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers.ai_router import router as ai_router
 
@@ -56,15 +59,17 @@ app.add_middleware(
 ENV = os.getenv("ENVIRONMENT", os.getenv("ENV", "development")).lower()
 AI_SERVICE_API_KEY = os.getenv("AI_SERVICE_API_KEY")
 
+if not AI_SERVICE_API_KEY or AI_SERVICE_API_KEY.strip() == "":
+    raise RuntimeError(
+        "FATAL: AI_SERVICE_API_KEY environment variable is required in all environments."
+    )
+
 if ENV == "production":
-    if not AI_SERVICE_API_KEY or AI_SERVICE_API_KEY in [
-        "factory-material-ai-internal-key-2026", "secret", "default", "changeme"
-    ]:
+    if AI_SERVICE_API_KEY in ["secret", "default", "changeme"] or len(AI_SERVICE_API_KEY) < 32:
         raise RuntimeError(
-            "FATAL: AI_SERVICE_API_KEY environment variable is required and must not be a default value in Production."
+            "FATAL: AI_SERVICE_API_KEY must be at least 32 characters and cannot use default/trivial secrets in Production."
         )
-elif not AI_SERVICE_API_KEY:
-    AI_SERVICE_API_KEY = "factory-material-ai-internal-key-2026"
+
 
 @app.middleware("http")
 async def verify_internal_api_key(request, call_next):

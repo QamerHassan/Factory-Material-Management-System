@@ -3,7 +3,11 @@
 .env.local
 .env.*.local
 *.env
+.env.test
+*.env.test
 backend/.env
+backend/.env.test
+frontend/.env.test
 
 # .NET artifacts
 bin/
@@ -11,6 +15,9 @@ obj/
 *.user
 *.suo
 .vs/
+backend/.artifacts-test/
+TestResults/
+[Tt]est[Rr]esults/
 
 # Node / Next.js artifacts
 node_modules/
@@ -35,3 +42,7 @@ env/
 .vscode/
 *.swp
 *.swo
+
+# Database dumps
+*.dump
+backups/

@@ -26,8 +26,9 @@ PSQL = os.path.join(DEFAULT_PG_BIN, "psql.exe") if os.path.exists(os.path.join(D
 # Default connection settings
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASS = os.getenv("DB_PASSWORD", "8ETj7@Zv")
+DB_PASS = os.getenv("DB_PASSWORD")
+if not DB_PASS:
+    raise ValueError("FATAL: DB_PASSWORD environment variable is not configured.")
 DEFAULT_DB = os.getenv("DB_NAME", "FactoryManagementSystem")
 
 def get_pg_env():

@@ -34,6 +34,20 @@ public class AppDbContext : DbContext
     public virtual DbSet<User> Users { get; set; } = null!;
     public virtual DbSet<Vehicle> Vehicles { get; set; } = null!;
     public virtual DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
+    public virtual DbSet<StockAdjustmentRequest> StockAdjustmentRequests { get; set; } = null!;
+
+    // Phase A: Sweets & Bakery
+    public virtual DbSet<StorageLocation> StorageLocations { get; set; } = null!;
+    public virtual DbSet<MaterialBatch> MaterialBatches { get; set; } = null!;
+    public virtual DbSet<UnitConversion> UnitConversions { get; set; } = null!;
+    public virtual DbSet<Customer> Customers { get; set; } = null!;
+
+    // Phase B2: FEFO Batch Reservation
+    public virtual DbSet<RequestItemBatchAllocation> RequestItemBatchAllocations { get; set; } = null!;
+
+    // Phase C1: Recipe (BOM)
+    public virtual DbSet<Recipe> Recipes { get; set; } = null!;
+    public virtual DbSet<RecipeLine> RecipeLines { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -151,16 +165,34 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("inventory_stock_pkey");
             entity.ToTable("inventory_stock");
-            entity.HasIndex(e => e.MaterialId, "inventory_stock_material_id_key").IsUnique();
+
+            // Unique per (material, batch, location) — NULLs treated as distinct by Postgres
+            entity.HasIndex(e => new { e.MaterialId, e.BatchId, e.LocationId }, "uq_stock_mat_batch_loc").IsUnique();
+            entity.HasIndex(e => e.BatchId, "idx_stock_batch");
+            entity.HasIndex(e => e.MaterialId, "idx_stock_material");
 
             entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
             entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.BatchId).HasColumnName("batch_id");
+            entity.Property(e => e.LocationId).HasColumnName("location_id");
             entity.Property(e => e.Quantity).HasPrecision(18, 3).HasDefaultValue(0m).HasColumnName("quantity");
+            entity.Property(e => e.ReservedQuantity).HasPrecision(18, 3).HasDefaultValue(0m).HasColumnName("reserved_quantity");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
 
-            entity.HasOne(d => d.Material).WithOne(p => p.InventoryStock)
-                .HasForeignKey<InventoryStock>(d => d.MaterialId)
+            entity.HasOne(d => d.Material).WithMany(p => p.StockRows)
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_stock_material");
+
+            entity.HasOne(d => d.Batch).WithMany(p => p.StockRows)
+                .HasForeignKey(d => d.BatchId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_stock_batch");
+
+            entity.HasOne(d => d.Location).WithMany()
+                .HasForeignKey(d => d.LocationId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("fk_stock_location");
         });
 
         modelBuilder.Entity<InventoryTransaction>(entity =>
@@ -177,6 +209,8 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Seq).HasColumnName("seq").ValueGeneratedOnAdd();
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
             entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.BatchId).HasColumnName("batch_id");
+            entity.Property(e => e.LocationId).HasColumnName("location_id");
             entity.Property(e => e.PerformedBy).HasColumnName("performed_by");
             entity.Property(e => e.Quantity).HasPrecision(18, 3).HasColumnName("quantity");
             entity.Property(e => e.QuantityAfter).HasPrecision(18, 3).HasColumnName("quantity_after");
@@ -188,6 +222,16 @@ public class AppDbContext : DbContext
                 .HasForeignKey(d => d.MaterialId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_trans_material");
+
+            entity.HasOne(d => d.Batch).WithMany(p => p.Transactions)
+                .HasForeignKey(d => d.BatchId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_trans_batch");
+
+            entity.HasOne(d => d.Location).WithMany()
+                .HasForeignKey(d => d.LocationId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("fk_trans_location");
 
             entity.HasOne(d => d.PerformedByNavigation).WithMany(p => p.InventoryTransactions)
                 .HasForeignKey(d => d.PerformedBy)
@@ -215,10 +259,17 @@ public class AppDbContext : DbContext
             entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
             entity.Property(e => e.MaterialCode).HasMaxLength(100).HasColumnName("material_code");
             entity.Property(e => e.MaximumStock).HasPrecision(18, 3).HasColumnName("maximum_stock");
+            entity.Property(e => e.GateVarianceTolerancePct).HasPrecision(5, 2).HasColumnName("gate_variance_tolerance_pct");
             entity.Property(e => e.MinimumStock).HasPrecision(18, 3).HasDefaultValue(0m).HasColumnName("minimum_stock");
             entity.Property(e => e.Name).HasMaxLength(200).HasColumnName("name");
             entity.Property(e => e.UnitId).HasColumnName("unit_id");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+
+            // Phase A additions — additive, all have defaults
+            entity.Property(e => e.MaterialType).HasMaxLength(20).HasDefaultValue("RAW_MATERIAL").HasColumnName("material_type");
+            entity.Property(e => e.IsPerishable).HasDefaultValue(false).HasColumnName("is_perishable");
+            entity.Property(e => e.ShelfLifeDays).HasColumnName("shelf_life_days");
+            entity.Property(e => e.StorageType).HasMaxLength(10).HasDefaultValue("DRY").HasColumnName("storage_type");
 
             entity.HasOne(d => d.Category).WithMany(p => p.Materials)
                 .HasForeignKey(d => d.CategoryId)
@@ -258,6 +309,8 @@ public class AppDbContext : DbContext
 
             entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
             entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.GateVarianceRemarks).HasColumnName("gate_variance_remarks");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
             entity.Property(e => e.Destination).HasMaxLength(500).HasColumnName("destination");
             entity.Property(e => e.DriverId).HasColumnName("driver_id");
@@ -332,7 +385,8 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
             entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
-            entity.Property(e => e.QrValue).HasMaxLength(150).HasColumnName("qr_value");
+            entity.Property(e => e.TokenNonce).HasMaxLength(16).HasColumnName("token_nonce");
+            entity.Property(e => e.QrValue).HasMaxLength(512).HasColumnName("qr_value");
             entity.Property(e => e.RequestId).HasColumnName("request_id");
 
             entity.HasOne(d => d.Request).WithOne(p => p.QrCode)
@@ -421,6 +475,7 @@ public class AppDbContext : DbContext
 
             entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
             entity.Property(e => e.Abbreviation).HasMaxLength(20).HasColumnName("abbreviation");
+            entity.Property(e => e.UnitType).HasMaxLength(20).HasDefaultValue("COUNTED").HasColumnName("unit_type");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
             entity.Property(e => e.Name).HasMaxLength(100).HasColumnName("name");
         });
@@ -440,6 +495,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Email).HasMaxLength(255).HasColumnName("email");
             entity.Property(e => e.FullName).HasMaxLength(200).HasColumnName("full_name");
             entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.MustChangePassword).HasDefaultValue(false).HasColumnName("must_change_password");
             entity.Property(e => e.PasswordHash).HasColumnName("password_hash");
             entity.Property(e => e.Phone).HasMaxLength(50).HasColumnName("phone");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
@@ -535,6 +591,260 @@ public class AppDbContext : DbContext
                 .HasForeignKey(d => d.ChangedBy)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("fk_rsh_user");
+        });
+
+        // Phase 11: StockAdjustmentRequest
+        modelBuilder.Entity<StockAdjustmentRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("stock_adjustment_requests_pkey");
+            entity.ToTable("stock_adjustment_requests");
+
+            entity.HasIndex(e => e.Status, "idx_stock_adjustment_requests_status");
+            entity.HasIndex(e => e.MaterialId, "idx_stock_adjustment_requests_material");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.AdjustmentType).HasMaxLength(10).HasColumnName("adjustment_type");
+            entity.Property(e => e.Quantity).HasPrecision(18, 3).HasColumnName("quantity");
+            entity.Property(e => e.Reason).HasMaxLength(1000).HasColumnName("reason");
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("PENDING").HasColumnName("status");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.DecidedBy).HasColumnName("decided_by");
+            entity.Property(e => e.DecidedAt).HasColumnName("decided_at");
+            entity.Property(e => e.DecisionRemarks).HasMaxLength(1000).HasColumnName("decision_remarks");
+
+            entity.HasOne(d => d.Material).WithMany()
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_stock_adj_material");
+
+            entity.HasOne(d => d.CreatedByNavigation).WithMany()
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_stock_adj_created_by");
+
+            entity.HasOne(d => d.DecidedByNavigation).WithMany()
+                .HasForeignKey(d => d.DecidedBy)
+                .HasConstraintName("fk_stock_adj_decided_by");
+        });
+
+        // ── Phase A: StorageLocation ──────────────────────────────────────────
+        modelBuilder.Entity<StorageLocation>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("storage_locations_pkey");
+            entity.ToTable("storage_locations");
+            entity.HasIndex(e => e.Code, "storage_locations_code_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.Code).HasMaxLength(50).HasColumnName("code");
+            entity.Property(e => e.Name).HasMaxLength(200).HasColumnName("name");
+            entity.Property(e => e.Description).HasMaxLength(500).HasColumnName("description");
+            entity.Property(e => e.StorageType).HasMaxLength(10).HasDefaultValue("DRY").HasColumnName("storage_type");
+            entity.Property(e => e.CapacityKg).HasPrecision(10, 2).HasColumnName("capacity_kg");
+            entity.Property(e => e.MinTempC).HasPrecision(5, 1).HasColumnName("min_temp_c");
+            entity.Property(e => e.MaxTempC).HasPrecision(5, 1).HasColumnName("max_temp_c");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+        });
+
+        // ── Phase B1: MaterialBatch ───────────────────────────────────────────
+        // Batch holds identity+metadata only. Stock is derived from inventory_stock.
+        modelBuilder.Entity<MaterialBatch>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("material_batches_pkey");
+            entity.ToTable("material_batches");
+
+            entity.HasIndex(e => e.MaterialId, "idx_batches_material");
+            entity.HasIndex(e => e.ExpiryDate, "idx_batches_expiry");
+            entity.HasIndex(e => new { e.MaterialId, e.BatchNo }, "uq_batch_material_no").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.BatchNo).HasMaxLength(100).HasColumnName("batch_no");
+            entity.Property(e => e.SupplierBatchRef).HasMaxLength(100).HasColumnName("supplier_batch_ref");
+            entity.Property(e => e.ManufacturedDate).HasColumnName("manufactured_date");
+            entity.Property(e => e.ExpiryDate).HasColumnName("expiry_date");
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("AVAILABLE").HasColumnName("status");
+            entity.Property(e => e.SourceRequestId).HasColumnName("source_request_id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Material).WithMany(p => p.Batches)
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_batch_material");
+
+            entity.HasOne(d => d.SourceRequest).WithMany()
+                .HasForeignKey(d => d.SourceRequestId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("fk_batch_request");
+        });
+
+        // ── Phase A Corrections: UnitConversion ──────────────────────────────
+        modelBuilder.Entity<UnitConversion>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("unit_conversions_pkey");
+            entity.ToTable("unit_conversions");
+
+            // Unique: (from_unit_id, to_unit_id, material_id) — null material_id treated as global
+            entity.HasIndex(e => new { e.FromUnitId, e.ToUnitId, e.MaterialId }, "uq_unit_conversion")
+                  .IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.FromUnitId).HasColumnName("from_unit_id");
+            entity.Property(e => e.ToUnitId).HasColumnName("to_unit_id");
+            entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.Factor).HasPrecision(18, 6).HasColumnName("factor");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+
+            entity.HasOne(d => d.FromUnit).WithMany()
+                .HasForeignKey(d => d.FromUnitId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_uc_from_unit");
+
+            entity.HasOne(d => d.ToUnit).WithMany()
+                .HasForeignKey(d => d.ToUnitId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_uc_to_unit");
+
+            entity.HasOne(d => d.Material).WithMany()
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .IsRequired(false)
+                .HasConstraintName("fk_uc_material");
+        });
+
+        // ── Phase A Corrections: Customer ─────────────────────────────────────
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("customers_pkey");
+            entity.ToTable("customers");
+
+            entity.HasIndex(e => e.Code, "customers_code_key").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.Code).HasMaxLength(50).HasColumnName("code");
+            entity.Property(e => e.Name).HasMaxLength(200).HasColumnName("name");
+            entity.Property(e => e.CustomerType).HasMaxLength(20).HasDefaultValue("RETAIL_SHOP").HasColumnName("customer_type");
+            entity.Property(e => e.ContactPerson).HasMaxLength(200).HasColumnName("contact_person");
+            entity.Property(e => e.Phone).HasMaxLength(30).HasColumnName("phone");
+            entity.Property(e => e.Email).HasMaxLength(200).HasColumnName("email");
+            entity.Property(e => e.Address).HasMaxLength(500).HasColumnName("address");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+        });
+
+        // ── Phase B2: RequestItemBatchAllocation ─────────────────────────────
+        modelBuilder.Entity<RequestItemBatchAllocation>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("request_item_batch_allocations_pkey");
+            entity.ToTable("request_item_batch_allocations");
+
+            entity.HasIndex(e => e.RequestItemId, "idx_riba_request_item");
+            entity.HasIndex(e => e.BatchId, "idx_riba_batch");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.RequestItemId).HasColumnName("request_item_id");
+            entity.Property(e => e.BatchId).HasColumnName("batch_id");
+            entity.Property(e => e.LocationId).HasColumnName("location_id");
+            entity.Property(e => e.Quantity).HasPrecision(18, 3).HasColumnName("quantity");
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("ACTIVE").HasColumnName("status");
+            entity.Property(e => e.AllocatedAt).HasDefaultValueSql("now()").HasColumnName("allocated_at");
+            entity.Property(e => e.ReleasedAt).HasColumnName("released_at");
+            entity.Property(e => e.ReleaseReason).HasMaxLength(255).HasColumnName("release_reason");
+            entity.Property(e => e.StockId).HasColumnName("stock_id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+
+            entity.HasOne(d => d.RequestItem).WithMany(p => p.BatchAllocations)
+                .HasForeignKey(d => d.RequestItemId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_riba_request_item");
+
+            entity.HasOne(d => d.Batch).WithMany(p => p.Allocations)
+                .HasForeignKey(d => d.BatchId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_riba_batch");
+
+            entity.HasOne(d => d.Location).WithMany()
+                .HasForeignKey(d => d.LocationId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("fk_riba_location");
+
+            entity.HasOne(d => d.Stock).WithMany(p => p.Allocations)
+                .HasForeignKey(d => d.StockId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("fk_riba_stock");
+        });
+
+        // ── Phase C1: Recipe (BOM) ───────────────────────────────────────────
+        modelBuilder.Entity<Recipe>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("recipes_pkey");
+            entity.ToTable("recipes");
+
+            entity.HasIndex(e => e.ProductId, "idx_recipes_product_id");
+            entity.HasIndex(e => e.Status, "idx_recipes_status");
+            // Physical DB enforcement: Only one ACTIVE version per product
+            entity.HasIndex(e => e.ProductId, "idx_recipes_single_active_per_product")
+                .IsUnique()
+                .HasFilter("status = 'ACTIVE'");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.ProductId).HasColumnName("product_id");
+            entity.Property(e => e.Name).HasMaxLength(200).HasColumnName("name");
+            entity.Property(e => e.Description).HasMaxLength(1000).HasColumnName("description");
+            entity.Property(e => e.OutputQuantity).HasPrecision(18, 3).HasColumnName("output_quantity");
+            entity.Property(e => e.OutputUnitId).HasColumnName("output_unit_id");
+            entity.Property(e => e.ExpectedYield).HasPrecision(18, 2).HasDefaultValue(100m).HasColumnName("expected_yield");
+            entity.Property(e => e.Version).HasDefaultValue(1).HasColumnName("version");
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("DRAFT").HasColumnName("status");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Product).WithMany()
+                .HasForeignKey(d => d.ProductId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_recipes_product");
+
+            entity.HasOne(d => d.OutputUnit).WithMany()
+                .HasForeignKey(d => d.OutputUnitId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_recipes_output_unit");
+        });
+
+        modelBuilder.Entity<RecipeLine>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("recipe_lines_pkey");
+            entity.ToTable("recipe_lines");
+
+            entity.HasIndex(e => e.RecipeId, "idx_recipe_lines_recipe_id");
+            entity.HasIndex(e => e.MaterialId, "idx_recipe_lines_material_id");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.RecipeId).HasColumnName("recipe_id");
+            entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.Quantity).HasPrecision(18, 3).HasColumnName("quantity");
+            entity.Property(e => e.UnitId).HasColumnName("unit_id");
+            entity.Property(e => e.AllowedWastagePercentage).HasPrecision(5, 2).HasDefaultValue(0m).HasColumnName("allowed_wastage_pct");
+            entity.Property(e => e.Notes).HasMaxLength(500).HasColumnName("notes");
+
+            entity.HasOne(d => d.Recipe).WithMany(p => p.Lines)
+                .HasForeignKey(d => d.RecipeId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_recipe_lines_recipe");
+
+            entity.HasOne(d => d.Material).WithMany()
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_recipe_lines_material");
+
+            entity.HasOne(d => d.Unit).WithMany()
+                .HasForeignKey(d => d.UnitId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_recipe_lines_unit");
         });
     }
 }

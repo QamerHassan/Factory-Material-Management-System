@@ -23,7 +23,6 @@ public class AuthControllerTests : IClassFixture<WebApplicationFactory<Program>>
 
     public AuthControllerTests(WebApplicationFactory<Program> factory)
     {
-        Environment.SetEnvironmentVariable("DB_PASSWORD", "8ETj7@Zv");
         Environment.SetEnvironmentVariable("JWT_SECRET", "super_secret_jwt_key_factory_material_tracking_system_2026_secure!");
 
         _factory = factory;

@@ -242,6 +242,7 @@ public class UnitService : IUnitService
                 Id = u.Id,
                 Name = u.Name,
                 Abbreviation = u.Abbreviation,
+                UnitType = u.UnitType,
                 CreatedAt = u.CreatedAt
             })
             .ToListAsync();
@@ -262,6 +263,7 @@ public class UnitService : IUnitService
             Id = unit.Id,
             Name = unit.Name,
             Abbreviation = unit.Abbreviation,
+            UnitType = unit.UnitType,
             CreatedAt = unit.CreatedAt
         };
     }
@@ -286,6 +288,7 @@ public class UnitService : IUnitService
             Id = Guid.NewGuid(),
             Name = normalizedName,
             Abbreviation = normalizedAbbr,
+            UnitType = string.IsNullOrWhiteSpace(dto.UnitType) ? "COUNTED" : dto.UnitType.Trim().ToUpperInvariant(),
             CreatedAt = DateTime.UtcNow
         };
 
@@ -307,6 +310,7 @@ public class UnitService : IUnitService
             Id = entity.Id,
             Name = entity.Name,
             Abbreviation = entity.Abbreviation,
+            UnitType = entity.UnitType,
             CreatedAt = entity.CreatedAt
         };
     }
@@ -332,10 +336,11 @@ public class UnitService : IUnitService
             throw new ConflictException($"A unit with abbreviation '{normalizedAbbr}' already exists.");
         }
 
-        var oldValues = new { entity.Id, entity.Name, entity.Abbreviation };
+        var oldValues = new { entity.Id, entity.Name, entity.Abbreviation, entity.UnitType };
 
         entity.Name = normalizedName;
         entity.Abbreviation = normalizedAbbr;
+        entity.UnitType = string.IsNullOrWhiteSpace(dto.UnitType) ? "COUNTED" : dto.UnitType.Trim().ToUpperInvariant();
 
         await _dbContext.SaveChangesAsync();
 
@@ -354,6 +359,7 @@ public class UnitService : IUnitService
             Id = entity.Id,
             Name = entity.Name,
             Abbreviation = entity.Abbreviation,
+            UnitType = entity.UnitType,
             CreatedAt = entity.CreatedAt
         };
     }
@@ -378,7 +384,7 @@ public class MaterialService : IMaterialService
         var query = _dbContext.Materials
             .Include(m => m.Category)
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .AsNoTracking()
             .AsQueryable();
 
@@ -394,7 +400,26 @@ public class MaterialService : IMaterialService
 
         if (filter.LowStock == true)
         {
-            query = query.Where(m => (m.InventoryStock != null ? m.InventoryStock.Quantity : 0m) < m.MinimumStock);
+            // Sub-select: compare SUM of usable stock rows (AVAILABLE or LEGACY) to minimum stock
+            query = query.Where(m => m.StockRows
+                .Where(s => s.Batch == null || s.Batch.Status == "AVAILABLE" || s.Batch.Status == "LEGACY")
+                .Sum(s => s.Quantity) < m.MinimumStock);
+        }
+
+        // Phase A filters
+        if (!string.IsNullOrWhiteSpace(filter.MaterialType))
+        {
+            query = query.Where(m => m.MaterialType == filter.MaterialType.ToUpperInvariant());
+        }
+
+        if (filter.IsPerishable.HasValue)
+        {
+            query = query.Where(m => m.IsPerishable == filter.IsPerishable.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.StorageType))
+        {
+            query = query.Where(m => m.StorageType == filter.StorageType.ToUpperInvariant());
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -413,7 +438,9 @@ public class MaterialService : IMaterialService
             "materialcode" => filter.SortDescending ? query.OrderByDescending(m => m.MaterialCode) : query.OrderBy(m => m.MaterialCode),
             "name" => filter.SortDescending ? query.OrderByDescending(m => m.Name) : query.OrderBy(m => m.Name),
             "minimumstock" => filter.SortDescending ? query.OrderByDescending(m => m.MinimumStock) : query.OrderBy(m => m.MinimumStock),
-            "currentstock" => filter.SortDescending ? query.OrderByDescending(m => m.InventoryStock != null ? m.InventoryStock.Quantity : 0m) : query.OrderBy(m => m.InventoryStock != null ? m.InventoryStock.Quantity : 0m),
+            "currentstock" => filter.SortDescending
+                ? query.OrderByDescending(m => m.StockRows.Sum(s => s.Quantity))
+                : query.OrderBy(m => m.StockRows.Sum(s => s.Quantity)),
             "isactive" => filter.SortDescending ? query.OrderByDescending(m => m.IsActive) : query.OrderBy(m => m.IsActive),
             _ => filter.SortDescending ? query.OrderByDescending(m => m.CreatedAt) : query.OrderBy(m => m.CreatedAt)
         };
@@ -434,10 +461,15 @@ public class MaterialService : IMaterialService
                 UnitAbbreviation = m.Unit.Abbreviation,
                 MinimumStock = m.MinimumStock,
                 MaximumStock = m.MaximumStock,
-                CurrentStock = m.InventoryStock != null ? m.InventoryStock.Quantity : 0m,
+                CurrentStock = m.StockRows.Sum(s => s.Quantity),
                 IsActive = m.IsActive,
                 CreatedAt = m.CreatedAt,
-                UpdatedAt = m.UpdatedAt
+                UpdatedAt = m.UpdatedAt,
+                // Phase A
+                MaterialType = m.MaterialType,
+                IsPerishable = m.IsPerishable,
+                ShelfLifeDays = m.ShelfLifeDays,
+                StorageType = m.StorageType
             })
             .ToListAsync();
 
@@ -449,7 +481,7 @@ public class MaterialService : IMaterialService
         var m = await _dbContext.Materials
             .Include(x => x.Category)
             .Include(x => x.Unit)
-            .Include(x => x.InventoryStock)
+            .Include(x => x.StockRows)
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id);
 
@@ -471,10 +503,15 @@ public class MaterialService : IMaterialService
             UnitAbbreviation = m.Unit.Abbreviation,
             MinimumStock = m.MinimumStock,
             MaximumStock = m.MaximumStock,
-            CurrentStock = m.InventoryStock != null ? m.InventoryStock.Quantity : 0m,
+            CurrentStock = m.StockRows.Sum(s => s.Quantity),
             IsActive = m.IsActive,
             CreatedAt = m.CreatedAt,
-            UpdatedAt = m.UpdatedAt
+            UpdatedAt = m.UpdatedAt,
+            // Phase A
+            MaterialType = m.MaterialType,
+            IsPerishable = m.IsPerishable,
+            ShelfLifeDays = m.ShelfLifeDays,
+            StorageType = m.StorageType
         };
     }
 
@@ -514,6 +551,23 @@ public class MaterialService : IMaterialService
             MaximumStock = dto.MaximumStock,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+            // Phase A
+            MaterialType = (dto.MaterialType ?? "RAW_MATERIAL").Trim().ToUpperInvariant(),
+            IsPerishable = dto.IsPerishable,
+            ShelfLifeDays = dto.ShelfLifeDays,
+            StorageType = (dto.StorageType ?? "DRY").Trim().ToUpperInvariant()
+        };
+
+        // Phase B1: every material gets a LEGACY opening batch + initial stock row at creation.
+        // The batch holds identity metadata only; stock quantity comes from inventory_stock.
+        var legacyBatch = new MaterialBatch
+        {
+            Id = Guid.NewGuid(),
+            MaterialId = material.Id,
+            BatchNo = $"LEGACY-{material.MaterialCode}",
+            Status = "LEGACY",
+            CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
 
@@ -521,11 +575,14 @@ public class MaterialService : IMaterialService
         {
             Id = Guid.NewGuid(),
             MaterialId = material.Id,
+            BatchId = legacyBatch.Id,
+            LocationId = null,
             Quantity = 0m,
             UpdatedAt = DateTime.UtcNow
         };
 
         _dbContext.Materials.Add(material);
+        _dbContext.MaterialBatches.Add(legacyBatch);
         _dbContext.InventoryStocks.Add(initialStock);
 
         await _dbContext.SaveChangesAsync();
@@ -566,14 +623,19 @@ public class MaterialService : IMaterialService
             CurrentStock = 0m,
             IsActive = material.IsActive,
             CreatedAt = material.CreatedAt,
-            UpdatedAt = material.UpdatedAt
+            UpdatedAt = material.UpdatedAt,
+            // Phase A
+            MaterialType = material.MaterialType,
+            IsPerishable = material.IsPerishable,
+            ShelfLifeDays = material.ShelfLifeDays,
+            StorageType = material.StorageType
         };
     }
 
     public async Task<MaterialDto> UpdateAsync(Guid id, UpdateMaterialDto dto, Guid? userId = null, string? ipAddress = null)
     {
         var material = await _dbContext.Materials
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .FirstOrDefaultAsync(m => m.Id == id);
 
         if (material == null)
@@ -626,6 +688,11 @@ public class MaterialService : IMaterialService
         material.MinimumStock = dto.MinimumStock;
         material.MaximumStock = dto.MaximumStock;
         material.UpdatedAt = DateTime.UtcNow;
+        // Phase A
+        material.MaterialType = (dto.MaterialType ?? "RAW_MATERIAL").Trim().ToUpperInvariant();
+        material.IsPerishable = dto.IsPerishable;
+        material.ShelfLifeDays = dto.ShelfLifeDays;
+        material.StorageType = (dto.StorageType ?? "DRY").Trim().ToUpperInvariant();
 
         await _dbContext.SaveChangesAsync();
 
@@ -661,10 +728,15 @@ public class MaterialService : IMaterialService
             UnitAbbreviation = unit.Abbreviation,
             MinimumStock = material.MinimumStock,
             MaximumStock = material.MaximumStock,
-            CurrentStock = material.InventoryStock != null ? material.InventoryStock.Quantity : 0m,
+            CurrentStock = material.StockRows.Sum(s => s.Quantity),
             IsActive = material.IsActive,
             CreatedAt = material.CreatedAt,
-            UpdatedAt = material.UpdatedAt
+            UpdatedAt = material.UpdatedAt,
+            // Phase A
+            MaterialType = material.MaterialType,
+            IsPerishable = material.IsPerishable,
+            ShelfLifeDays = material.ShelfLifeDays,
+            StorageType = material.StorageType
         };
     }
 
@@ -673,7 +745,7 @@ public class MaterialService : IMaterialService
         var material = await _dbContext.Materials
             .Include(m => m.Category)
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .FirstOrDefaultAsync(m => m.Id == id);
 
         if (material == null)
@@ -711,7 +783,7 @@ public class MaterialService : IMaterialService
             UnitAbbreviation = material.Unit.Abbreviation,
             MinimumStock = material.MinimumStock,
             MaximumStock = material.MaximumStock,
-            CurrentStock = material.InventoryStock != null ? material.InventoryStock.Quantity : 0m,
+            CurrentStock = material.StockRows.Sum(s => s.Quantity),
             IsActive = material.IsActive,
             CreatedAt = material.CreatedAt,
             UpdatedAt = material.UpdatedAt
@@ -1419,5 +1491,450 @@ public class LookupService : ILookupService
                 Extra = d.Phone
             })
             .ToListAsync();
+    }
+
+    public async Task<List<LookupDto>> GetCustomersAsync()
+    {
+        return await _dbContext.Customers
+            .AsNoTracking()
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Name)
+            .Select(c => new LookupDto
+            {
+                Id = c.Id,
+                Name = c.Name,
+                Code = c.Code,
+                Extra = c.CustomerType
+            })
+            .ToListAsync();
+    }
+
+    public async Task<List<LookupDto>> GetStorageLocationsAsync()
+    {
+        return await _dbContext.StorageLocations
+            .AsNoTracking()
+            .Where(l => l.IsActive)
+            .OrderBy(l => l.Code)
+            .Select(l => new LookupDto
+            {
+                Id = l.Id,
+                Name = l.Name,
+                Code = l.Code,
+                Extra = l.StorageType
+            })
+            .ToListAsync();
+    }
+}
+
+// ==========================================
+// Customer Service
+// ==========================================
+public class CustomerService : ICustomerService
+{
+    private readonly AppDbContext _dbContext;
+    private readonly IAuditLogService _auditLogService;
+
+    public CustomerService(AppDbContext dbContext, IAuditLogService auditLogService)
+    {
+        _dbContext = dbContext;
+        _auditLogService = auditLogService;
+    }
+
+    private static CustomerDto MapToDto(Customer c) => new CustomerDto
+    {
+        Id = c.Id,
+        Code = c.Code,
+        Name = c.Name,
+        CustomerType = c.CustomerType,
+        ContactPerson = c.ContactPerson,
+        Phone = c.Phone,
+        Email = c.Email,
+        Address = c.Address,
+        IsActive = c.IsActive,
+        CreatedAt = c.CreatedAt,
+        UpdatedAt = c.UpdatedAt
+    };
+
+    public async Task<PagedResult<CustomerDto>> GetAllAsync(CustomerFilterParams filter)
+    {
+        var query = _dbContext.Customers.AsNoTracking().AsQueryable();
+
+        if (filter.IsActive.HasValue)
+            query = query.Where(c => c.IsActive == filter.IsActive.Value);
+
+        if (!string.IsNullOrWhiteSpace(filter.CustomerType))
+            query = query.Where(c => c.CustomerType == filter.CustomerType.Trim().ToUpper());
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var s = filter.Search.Trim().ToLower();
+            query = query.Where(c => c.Name.ToLower().Contains(s)
+                || c.Code.ToLower().Contains(s)
+                || (c.ContactPerson != null && c.ContactPerson.ToLower().Contains(s)));
+        }
+
+        var total = await query.CountAsync();
+
+        query = (filter.SortBy?.ToLower()) switch
+        {
+            "name" => filter.SortDescending ? query.OrderByDescending(c => c.Name) : query.OrderBy(c => c.Name),
+            "code" => filter.SortDescending ? query.OrderByDescending(c => c.Code) : query.OrderBy(c => c.Code),
+            "customertype" => filter.SortDescending ? query.OrderByDescending(c => c.CustomerType) : query.OrderBy(c => c.CustomerType),
+            _ => filter.SortDescending ? query.OrderByDescending(c => c.CreatedAt) : query.OrderBy(c => c.CreatedAt)
+        };
+
+        var items = await query
+            .Skip((filter.Page - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .Select(c => new CustomerDto
+            {
+                Id = c.Id,
+                Code = c.Code,
+                Name = c.Name,
+                CustomerType = c.CustomerType,
+                ContactPerson = c.ContactPerson,
+                Phone = c.Phone,
+                Email = c.Email,
+                Address = c.Address,
+                IsActive = c.IsActive,
+                CreatedAt = c.CreatedAt,
+                UpdatedAt = c.UpdatedAt
+            })
+            .ToListAsync();
+
+        return new PagedResult<CustomerDto>(items, total, filter.Page, filter.PageSize);
+    }
+
+    public async Task<CustomerDto> GetByIdAsync(Guid id)
+    {
+        var c = await _dbContext.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id)
+            ?? throw new NotFoundException($"Customer '{id}' not found.");
+        return MapToDto(c);
+    }
+
+    public async Task<CustomerDto> CreateAsync(CreateCustomerDto dto, Guid? userId = null, string? ipAddress = null)
+    {
+        if (await _dbContext.Customers.AnyAsync(c => c.Code == dto.Code.Trim().ToUpper()))
+            throw new ConflictException($"A customer with code '{dto.Code}' already exists.");
+
+        var customer = new Customer
+        {
+            Id = Guid.NewGuid(),
+            Code = dto.Code.Trim().ToUpper(),
+            Name = dto.Name.Trim(),
+            CustomerType = dto.CustomerType.Trim().ToUpper(),
+            ContactPerson = dto.ContactPerson?.Trim(),
+            Phone = dto.Phone?.Trim(),
+            Email = dto.Email?.Trim(),
+            Address = dto.Address?.Trim(),
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.Customers.Add(customer);
+        await _dbContext.SaveChangesAsync();
+
+        await _auditLogService.LogAsync("CREATE", "Customer", customer.Id,
+            null, new { customer.Code, customer.CustomerType }, userId, ipAddress);
+
+        return MapToDto(customer);
+    }
+
+    public async Task<CustomerDto> UpdateAsync(Guid id, UpdateCustomerDto dto, Guid? userId = null, string? ipAddress = null)
+    {
+        var customer = await _dbContext.Customers.FirstOrDefaultAsync(c => c.Id == id)
+            ?? throw new NotFoundException($"Customer '{id}' not found.");
+
+        customer.Name = dto.Name.Trim();
+        customer.CustomerType = dto.CustomerType.Trim().ToUpper();
+        customer.ContactPerson = dto.ContactPerson?.Trim();
+        customer.Phone = dto.Phone?.Trim();
+        customer.Email = dto.Email?.Trim();
+        customer.Address = dto.Address?.Trim();
+        customer.UpdatedAt = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync();
+        await _auditLogService.LogAsync("UPDATE", "Customer", id,
+            null, new { customer.Code, customer.CustomerType, customer.Name }, userId, ipAddress);
+        return MapToDto(customer);
+    }
+
+    public async Task<CustomerDto> UpdateStatusAsync(Guid id, bool isActive, Guid? userId = null, string? ipAddress = null)
+    {
+        var customer = await _dbContext.Customers.FirstOrDefaultAsync(c => c.Id == id)
+            ?? throw new NotFoundException($"Customer '{id}' not found.");
+
+        customer.IsActive = isActive;
+        customer.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+        await _auditLogService.LogAsync(isActive ? "ACTIVATE" : "DEACTIVATE", "Customer", id,
+            null, new { isActive }, userId, ipAddress);
+        return MapToDto(customer);
+    }
+}
+
+// ==========================================
+// Unit Conversion Service
+// ==========================================
+public class UnitConversionService : IUnitConversionService
+{
+    private readonly AppDbContext _dbContext;
+    private readonly IAuditLogService _auditLogService;
+
+    public UnitConversionService(AppDbContext dbContext, IAuditLogService auditLogService)
+    {
+        _dbContext = dbContext;
+        _auditLogService = auditLogService;
+    }
+
+    private static UnitConversionDto MapToDto(UnitConversion uc) => new UnitConversionDto
+    {
+        Id = uc.Id,
+        FromUnitId = uc.FromUnitId,
+        FromUnitName = uc.FromUnit?.Name ?? string.Empty,
+        FromUnitAbbreviation = uc.FromUnit?.Abbreviation ?? string.Empty,
+        ToUnitId = uc.ToUnitId,
+        ToUnitName = uc.ToUnit?.Name ?? string.Empty,
+        ToUnitAbbreviation = uc.ToUnit?.Abbreviation ?? string.Empty,
+        MaterialId = uc.MaterialId,
+        MaterialName = uc.Material?.Name,
+        Factor = uc.Factor,
+        CreatedAt = uc.CreatedAt
+    };
+
+    public async Task<PagedResult<UnitConversionDto>> GetAllAsync(UnitConversionFilterParams filter)
+    {
+        var query = _dbContext.UnitConversions
+            .AsNoTracking()
+            .Include(uc => uc.FromUnit)
+            .Include(uc => uc.ToUnit)
+            .Include(uc => uc.Material)
+            .AsQueryable();
+
+        if (filter.FromUnitId.HasValue)
+            query = query.Where(uc => uc.FromUnitId == filter.FromUnitId.Value);
+        if (filter.ToUnitId.HasValue)
+            query = query.Where(uc => uc.ToUnitId == filter.ToUnitId.Value);
+        if (filter.MaterialId.HasValue)
+            query = query.Where(uc => uc.MaterialId == filter.MaterialId.Value);
+        if (filter.GlobalOnly == true)
+            query = query.Where(uc => uc.MaterialId == null);
+
+        var total = await query.CountAsync();
+
+        var items = await query
+            .OrderBy(uc => uc.FromUnit.Abbreviation)
+            .ThenBy(uc => uc.ToUnit.Abbreviation)
+            .Skip((filter.Page - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return new PagedResult<UnitConversionDto>(items.Select(MapToDto).ToList(), total, filter.Page, filter.PageSize);
+    }
+
+    public async Task<UnitConversionDto> GetByIdAsync(Guid id)
+    {
+        var uc = await _dbContext.UnitConversions
+            .AsNoTracking()
+            .Include(x => x.FromUnit)
+            .Include(x => x.ToUnit)
+            .Include(x => x.Material)
+            .FirstOrDefaultAsync(x => x.Id == id)
+            ?? throw new NotFoundException($"Unit conversion '{id}' not found.");
+        return MapToDto(uc);
+    }
+
+    public async Task<UnitConversionDto> CreateAsync(CreateUnitConversionDto dto, Guid? userId = null, string? ipAddress = null)
+    {
+        // Check units exist
+        if (!await _dbContext.Units.AnyAsync(u => u.Id == dto.FromUnitId))
+            throw new NotFoundException($"FromUnit '{dto.FromUnitId}' not found.");
+        if (!await _dbContext.Units.AnyAsync(u => u.Id == dto.ToUnitId))
+            throw new NotFoundException($"ToUnit '{dto.ToUnitId}' not found.");
+        if (dto.MaterialId.HasValue && !await _dbContext.Materials.AnyAsync(m => m.Id == dto.MaterialId.Value))
+            throw new NotFoundException($"Material '{dto.MaterialId}' not found.");
+
+        // Check uniqueness
+        if (await _dbContext.UnitConversions.AnyAsync(uc =>
+            uc.FromUnitId == dto.FromUnitId && uc.ToUnitId == dto.ToUnitId && uc.MaterialId == dto.MaterialId))
+            throw new ConflictException("A unit conversion with the same from/to/material combination already exists.");
+
+        if (dto.Factor <= 0)
+            throw new ValidationException("Factor must be greater than zero.");
+
+        var uc = new UnitConversion
+        {
+            Id = Guid.NewGuid(),
+            FromUnitId = dto.FromUnitId,
+            ToUnitId = dto.ToUnitId,
+            MaterialId = dto.MaterialId,
+            Factor = dto.Factor,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.UnitConversions.Add(uc);
+        await _dbContext.SaveChangesAsync();
+        await _auditLogService.LogAsync("CREATE", "UnitConversion", uc.Id,
+            null, new { uc.FromUnitId, uc.ToUnitId, uc.MaterialId, uc.Factor }, userId, ipAddress);
+
+        return await GetByIdAsync(uc.Id);
+    }
+
+    public async Task<UnitConversionDto> UpdateAsync(Guid id, UpdateUnitConversionDto dto, Guid? userId = null, string? ipAddress = null)
+    {
+        var uc = await _dbContext.UnitConversions.FirstOrDefaultAsync(x => x.Id == id)
+            ?? throw new NotFoundException($"Unit conversion '{id}' not found.");
+
+        if (dto.Factor <= 0)
+            throw new ValidationException("Factor must be greater than zero.");
+
+        uc.Factor = dto.Factor;
+        await _dbContext.SaveChangesAsync();
+        await _auditLogService.LogAsync("UPDATE", "UnitConversion", id,
+            null, new { uc.Factor }, userId, ipAddress);
+        return await GetByIdAsync(id);
+    }
+
+    public async Task DeleteAsync(Guid id, Guid? userId = null, string? ipAddress = null)
+    {
+        var uc = await _dbContext.UnitConversions.FirstOrDefaultAsync(x => x.Id == id)
+            ?? throw new NotFoundException($"Unit conversion '{id}' not found.");
+
+        _dbContext.UnitConversions.Remove(uc);
+        await _dbContext.SaveChangesAsync();
+        await _auditLogService.LogAsync("DELETE", "UnitConversion", id,
+            null, null, userId, ipAddress);
+    }
+}
+
+// ==========================================
+// Storage Location Service
+// ==========================================
+public class StorageLocationService : IStorageLocationService
+{
+    private readonly AppDbContext _dbContext;
+    private readonly IAuditLogService _auditLogService;
+
+    public StorageLocationService(AppDbContext dbContext, IAuditLogService auditLogService)
+    {
+        _dbContext = dbContext;
+        _auditLogService = auditLogService;
+    }
+
+    private static StorageLocationDto MapToDto(StorageLocation sl) => new StorageLocationDto
+    {
+        Id = sl.Id,
+        Code = sl.Code,
+        Name = sl.Name,
+        Description = sl.Description,
+        StorageType = sl.StorageType,
+        CapacityKg = sl.CapacityKg,
+        MinTempC = sl.MinTempC,
+        MaxTempC = sl.MaxTempC,
+        IsActive = sl.IsActive,
+        CreatedAt = sl.CreatedAt,
+        UpdatedAt = sl.UpdatedAt
+    };
+
+    public async Task<PagedResult<StorageLocationDto>> GetAllAsync(StorageLocationFilterParams filter)
+    {
+        var query = _dbContext.StorageLocations.AsNoTracking().AsQueryable();
+
+        if (filter.IsActive.HasValue)
+            query = query.Where(l => l.IsActive == filter.IsActive.Value);
+        if (!string.IsNullOrWhiteSpace(filter.StorageType))
+            query = query.Where(l => l.StorageType == filter.StorageType.Trim().ToUpper());
+
+        var total = await query.CountAsync();
+
+        var items = await query
+            .OrderBy(l => l.Code)
+            .Skip((filter.Page - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .Select(l => new StorageLocationDto
+            {
+                Id = l.Id,
+                Code = l.Code,
+                Name = l.Name,
+                Description = l.Description,
+                StorageType = l.StorageType,
+                CapacityKg = l.CapacityKg,
+                MinTempC = l.MinTempC,
+                MaxTempC = l.MaxTempC,
+                IsActive = l.IsActive,
+                CreatedAt = l.CreatedAt,
+                UpdatedAt = l.UpdatedAt
+            })
+            .ToListAsync();
+
+        return new PagedResult<StorageLocationDto>(items, total, filter.Page, filter.PageSize);
+    }
+
+    public async Task<StorageLocationDto> GetByIdAsync(Guid id)
+    {
+        var sl = await _dbContext.StorageLocations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id)
+            ?? throw new NotFoundException($"Storage location '{id}' not found.");
+        return MapToDto(sl);
+    }
+
+    public async Task<StorageLocationDto> CreateAsync(CreateStorageLocationDto dto, Guid? userId = null, string? ipAddress = null)
+    {
+        var code = dto.Code.Trim().ToUpper();
+        if (await _dbContext.StorageLocations.AnyAsync(l => l.Code == code))
+            throw new ConflictException($"A storage location with code '{code}' already exists.");
+
+        var sl = new StorageLocation
+        {
+            Id = Guid.NewGuid(),
+            Code = code,
+            Name = dto.Name.Trim(),
+            Description = dto.Description?.Trim(),
+            StorageType = dto.StorageType.Trim().ToUpper(),
+            CapacityKg = dto.CapacityKg,
+            MinTempC = dto.MinTempC,
+            MaxTempC = dto.MaxTempC,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.StorageLocations.Add(sl);
+        await _dbContext.SaveChangesAsync();
+        await _auditLogService.LogAsync("CREATE", "StorageLocation", sl.Id,
+            null, new { sl.Code, sl.StorageType }, userId, ipAddress);
+        return MapToDto(sl);
+    }
+
+    public async Task<StorageLocationDto> UpdateAsync(Guid id, UpdateStorageLocationDto dto, Guid? userId = null, string? ipAddress = null)
+    {
+        var sl = await _dbContext.StorageLocations.FirstOrDefaultAsync(l => l.Id == id)
+            ?? throw new NotFoundException($"Storage location '{id}' not found.");
+
+        sl.Name = dto.Name.Trim();
+        sl.Description = dto.Description?.Trim();
+        sl.StorageType = dto.StorageType.Trim().ToUpper();
+        sl.CapacityKg = dto.CapacityKg;
+        sl.MinTempC = dto.MinTempC;
+        sl.MaxTempC = dto.MaxTempC;
+        sl.UpdatedAt = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync();
+        await _auditLogService.LogAsync("UPDATE", "StorageLocation", id,
+            null, new { sl.Code, sl.StorageType, sl.MinTempC, sl.MaxTempC, sl.CapacityKg }, userId, ipAddress);
+        return MapToDto(sl);
+    }
+
+    public async Task<StorageLocationDto> UpdateStatusAsync(Guid id, bool isActive, Guid? userId = null, string? ipAddress = null)
+    {
+        var sl = await _dbContext.StorageLocations.FirstOrDefaultAsync(l => l.Id == id)
+            ?? throw new NotFoundException($"Storage location '{id}' not found.");
+
+        sl.IsActive = isActive;
+        sl.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+        await _auditLogService.LogAsync(isActive ? "ACTIVATE" : "DEACTIVATE", "StorageLocation", id,
+            null, new { isActive }, userId, ipAddress);
+        return MapToDto(sl);
     }
 }

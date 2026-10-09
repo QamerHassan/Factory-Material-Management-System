@@ -24,5 +24,8 @@ public partial class RequestItem
     public virtual Material Material { get; set; } = null!;
 
     public virtual MaterialRequest Request { get; set; } = null!;
+
+    /// <summary>FEFO batch reservations for this item (OUT requests only).</summary>
+    public virtual ICollection<RequestItemBatchAllocation> BatchAllocations { get; set; } = new List<RequestItemBatchAllocation>();
 }
 

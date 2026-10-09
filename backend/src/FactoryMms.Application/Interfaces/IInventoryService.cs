@@ -15,4 +15,9 @@ public interface IInventoryService
     Task<GlobalTransactionResultDto> GetGlobalTransactionsAsync(GlobalTransactionFilterParams filter);
     Task<ReconcileResultDto> ReconcileInventoryAsync(Guid adminUserId, string? clientIp);
     Task<List<ReconcileRunDto>> GetReconcileRunsAsync();
+    Task<MaterialBatchDto> ReleaseBatchAsync(Guid batchId, Guid managerId, string? clientIp);
+    Task<MaterialBatchDto> DisposeBatchAsync(Guid batchId, decimal quantity, string reason, Guid managerId, string? clientIp);
+    Task<List<MaterialBatchDto>> GetExpiredBatchesAsync();
+    Task<List<MaterialBatchDto>> GetExpiringBatchesAsync(int days = 7);
+    Task<List<MaterialBatchDto>> GetMaterialBatchesAsync(Guid materialId);
 }

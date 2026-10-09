@@ -42,3 +42,17 @@ This document provides a transparent record of current architectural boundaries,
 ## 6. Units of Measure Conversion
 - **Current Behavior**: Each material possesses a single fixed base unit of measure (e.g., KG, PCS, LTR).
 - **Limitation**: Automatic cross-unit conversions (e.g. converting 1 Box of 50 Pieces into individual pieces) are not automated; cross-unit aggregation is strictly blocked across reports.
+
+---
+
+## 7. Token Storage & Session Architecture
+- **Current Behavior**: JWT access tokens and refresh tokens are stored in browser `localStorage` (`accessToken`, `refreshToken`) and held in React runtime state (`AuthContext.tsx`).
+- **Communication Channel**: Tokens are attached strictly via the `Authorization: Bearer <token>` HTTP header by Axios request interceptors. No authentication cookies (`Set-Cookie`) are issued or stored by the backend.
+- **Limitation**: If an XSS vulnerability occurs, tokens in `localStorage` can theoretically be accessed by malicious client scripts. HttpOnly SameSite cookies with CSRF tokens are an alternative architecture planned for high-security enterprise deployments in Prompt C.
+
+---
+
+## 8. Content Security Policy (CSP) and 'unsafe-inline' Note
+- **Current Behavior**: The Content Security Policy defined in `next.config.ts` includes `'unsafe-inline'` for `style-src` and `script-src`, along with `'unsafe-eval'`.
+- **Rationale & Limitation**: Next.js runtime page hydration, emotion/styled dynamic stylesheet injection, and Next.js client router bundles require inline script execution. Strict nonce-based CSP headers with per-request nonce generation require Next.js middleware at edge proxy/CDN layer (Prompt C).
+

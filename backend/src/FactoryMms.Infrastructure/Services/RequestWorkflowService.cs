@@ -23,6 +23,7 @@ public class RequestWorkflowService : IRequestWorkflowService
 {
     private readonly AppDbContext _db;
     private readonly IAuditLogService _audit;
+    private readonly IBatchReservationService _reservationService;
     private readonly ILogger<RequestWorkflowService> _logger;
 
     // ── State machine: allowed from → to transitions ──────────────────────────
@@ -31,23 +32,26 @@ public class RequestWorkflowService : IRequestWorkflowService
         [RequestStatus.Draft]            = new() { RequestStatus.Submitted, RequestStatus.Cancelled },
         [RequestStatus.Submitted]        = new() { RequestStatus.PendingCheck },
         [RequestStatus.PendingCheck]     = new() { RequestStatus.Checked, RequestStatus.RejectedCheck, RequestStatus.Cancelled },
-        [RequestStatus.RejectedCheck]    = new() { RequestStatus.Cancelled },
-        [RequestStatus.Checked]          = new() { RequestStatus.PendingApproval },
-        [RequestStatus.PendingApproval]  = new() { RequestStatus.Approved, RequestStatus.RejectedApproval },
-        [RequestStatus.RejectedApproval] = new() { RequestStatus.Cancelled },
+        [RequestStatus.RejectedCheck]    = new() { RequestStatus.Cancelled, RequestStatus.Draft },
+        [RequestStatus.Checked]          = new() { RequestStatus.PendingApproval, RequestStatus.Cancelled },
+        [RequestStatus.PendingApproval]  = new() { RequestStatus.Approved, RequestStatus.RejectedApproval, RequestStatus.Cancelled },
+        [RequestStatus.RejectedApproval] = new() { RequestStatus.Cancelled, RequestStatus.Draft },
         [RequestStatus.Approved]         = new() { RequestStatus.ReadyForGate },
-        [RequestStatus.ReadyForGate]     = new() { RequestStatus.Completed },
+        [RequestStatus.ReadyForGate]     = new() { RequestStatus.Completed, RequestStatus.PendingApproval, RequestStatus.Expired, RequestStatus.Cancelled },
         [RequestStatus.Completed]        = new HashSet<string>(),
         [RequestStatus.Cancelled]        = new HashSet<string>(),
+        [RequestStatus.Expired]          = new HashSet<string>(),
     };
 
     public RequestWorkflowService(
         AppDbContext db,
         IAuditLogService audit,
+        IBatchReservationService reservationService,
         ILogger<RequestWorkflowService> logger)
     {
         _db = db;
         _audit = audit;
+        _reservationService = reservationService;
         _logger = logger;
     }
 
@@ -274,18 +278,36 @@ public class RequestWorkflowService : IRequestWorkflowService
             .FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new KeyNotFoundException("User not found.");
         var isAdmin = callerUser.Roles.Any(r => r.Name == "ADMIN");
+        var isManager = callerUser.Roles.Any(r => r.Name == "MANAGER");
+        var isRequester = request.RequestedBy == userId;
 
-        // Permission check (throw 404 on non-owner non-admin to prevent leaking existence)
-        if (!isAdmin && request.RequestedBy != userId)
+        // Permission check (throw 404 on unauthorized caller to prevent leaking existence)
+        if (!isAdmin && !isRequester && !(isManager && request.Status == RequestStatus.ReadyForGate))
             throw new KeyNotFoundException("Request not found.");
 
-        // State check
-        var cancellableStatuses = isAdmin
-            ? new[] { RequestStatus.Draft, RequestStatus.Submitted, RequestStatus.PendingCheck, RequestStatus.RejectedCheck, RequestStatus.Checked, RequestStatus.PendingApproval, RequestStatus.RejectedApproval, RequestStatus.Approved, RequestStatus.ReadyForGate }
-            : new[] { RequestStatus.Draft, RequestStatus.PendingCheck };
-
-        if (!cancellableStatuses.Contains(request.Status))
+        if (isRequester && !isAdmin)
+        {
+            var requesterCancellable = new[] { RequestStatus.Draft, RequestStatus.Submitted, RequestStatus.PendingCheck, RequestStatus.Checked, RequestStatus.RejectedCheck, RequestStatus.RejectedApproval };
+            if (!requesterCancellable.Contains(request.Status))
+                throw new InvalidOperationException($"INVALID_TRANSITION: Requester cannot cancel a request in status '{request.Status}'.");
+        }
+        else if (isManager && !isAdmin && request.Status == RequestStatus.ReadyForGate)
+        {
+            // Allowed for manager
+        }
+        else if (isAdmin)
+        {
+            var adminCancellable = new[] { RequestStatus.Draft, RequestStatus.Submitted, RequestStatus.PendingCheck, RequestStatus.RejectedCheck, RequestStatus.Checked, RequestStatus.PendingApproval, RequestStatus.RejectedApproval, RequestStatus.Approved, RequestStatus.ReadyForGate };
+            if (!adminCancellable.Contains(request.Status))
+                throw new InvalidOperationException($"INVALID_TRANSITION: Cannot cancel a request in status '{request.Status}'.");
+        }
+        else
+        {
             throw new InvalidOperationException($"INVALID_TRANSITION: Cannot cancel a request in status '{request.Status}'.");
+        }
+
+        // Release any active batch reservations on cancel
+        await _reservationService.ReleaseAllocationsForRequestAsync(requestId, "CANCELLED");
 
         await TransitionInternalAsync(request, RequestStatus.Cancelled, userId, dto.Reason);
 
@@ -299,6 +321,85 @@ public class RequestWorkflowService : IRequestWorkflowService
 
         await _audit.LogAsync("CANCEL", "MaterialRequest", requestId,
             null, new { request.RequestNo, dto.Reason }, userId);
+
+        return await GetByIdInternalAsync(requestId);
+    }
+
+    public async Task<MaterialRequestDto> ResubmitAsync(Guid userId, Guid requestId, ResubmitRequestDto dto)
+    {
+        var request = await _db.MaterialRequests
+            .Include(r => r.RequestItems)
+            .FirstOrDefaultAsync(r => r.Id == requestId)
+            ?? throw new KeyNotFoundException("Request not found.");
+
+        var callerUser = await _db.Users.Include(u => u.Roles)
+            .FirstOrDefaultAsync(u => u.Id == userId)
+            ?? throw new KeyNotFoundException("User not found.");
+        var isAdmin = callerUser.Roles.Any(r => r.Name == "ADMIN");
+
+        if (!isAdmin && request.RequestedBy != userId)
+            throw new KeyNotFoundException("Request not found.");
+
+        if (request.Status != RequestStatus.RejectedCheck && request.Status != RequestStatus.RejectedApproval)
+        {
+            throw new InvalidOperationException($"INVALID_TRANSITION: Only rejected requests can be resubmitted. Current status: '{request.Status}'.");
+        }
+
+        // Release any active batch reservations on resubmit (if still present)
+        await _reservationService.ReleaseAllocationsForRequestAsync(requestId, "RESUBMIT");
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            var previousStatus = request.Status;
+
+            // Update items if provided
+            if (dto.Items != null && dto.Items.Count > 0)
+            {
+                if (dto.Items.Count > 50)
+                    throw new ArgumentException("A request cannot have more than 50 items.");
+
+                await ValidateItemsAsync(dto.Items, checkStock: false);
+                CheckDuplicateMaterials(dto.Items);
+
+                _db.RequestItems.RemoveRange(request.RequestItems);
+                request.RequestItems.Clear();
+
+                foreach (var item in dto.Items)
+                {
+                    request.RequestItems.Add(new RequestItem
+                    {
+                        Id = Guid.NewGuid(),
+                        RequestId = requestId,
+                        MaterialId = item.MaterialId,
+                        RequestedQuantity = item.RequestedQuantity,
+                        Remarks = item.Remarks,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(dto.Reason))
+            {
+                request.Reason = dto.Reason.Trim();
+            }
+
+            request.UpdatedAt = DateTime.UtcNow;
+
+            await TransitionInternalAsync(request, RequestStatus.Draft, userId, $"Resubmitted after {previousStatus}: {dto.Reason}");
+
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            await _audit.LogAsync("RESUBMIT", "MaterialRequest", requestId,
+                new { PreviousStatus = previousStatus },
+                new { request.RequestNo, Status = RequestStatus.Draft, dto.Reason }, userId);
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
 
         return await GetByIdInternalAsync(requestId);
     }
@@ -359,11 +460,32 @@ public class RequestWorkflowService : IRequestWorkflowService
         };
 
         var skip = (filters.Page - 1) * filters.PageSize;
-        var ids = await query.Skip(skip).Take(filters.PageSize).Select(r => r.Id).ToListAsync();
+        var pageRequests = await query
+            .AsSplitQuery()
+            .Skip(skip)
+            .Take(filters.PageSize)
+            .Include(r => r.RequestedByNavigation)
+            .Include(r => r.Supplier)
+            .Include(r => r.Vehicle)
+            .Include(r => r.Driver)
+            .Include(r => r.QrCode)
+            .Include(r => r.Inspection)
+                .ThenInclude(i => i!.CheckedByNavigation)
+            .Include(r => r.ApprovalHistories)
+                .ThenInclude(a => a.ApprovedByNavigation)
+            .Include(r => r.GateTransaction)
+                .ThenInclude(g => g!.GateOperator)
+            .Include(r => r.RequestItems)
+                .ThenInclude(i => i.Material)
+                    .ThenInclude(m => m.Unit)
+            .Include(r => r.RequestItems)
+                .ThenInclude(i => i.Material)
+                    .ThenInclude(m => m.StockRows)
+            .Include(r => r.StatusHistories)
+                .ThenInclude(h => h.ChangedByNavigation)
+            .ToListAsync();
 
-        var items = new List<MaterialRequestDto>();
-        foreach (var id in ids)
-            items.Add(await GetByIdInternalAsync(id));
+        var items = pageRequests.Select(MapToDto).ToList();
 
         return new PagedResult<MaterialRequestDto>
         {
@@ -399,6 +521,7 @@ public class RequestWorkflowService : IRequestWorkflowService
             ReadyForGate     = Count(RequestStatus.ReadyForGate),
             Completed        = Count(RequestStatus.Completed),
             Cancelled        = Count(RequestStatus.Cancelled),
+            Expired          = Count(RequestStatus.Expired),
             RejectedCheck    = Count(RequestStatus.RejectedCheck),
             RejectedApproval = Count(RequestStatus.RejectedApproval),
             TotalIn  = groups.Where(g => g.RequestType == "IN").Sum(g => g.Count),
@@ -486,7 +609,7 @@ public class RequestWorkflowService : IRequestWorkflowService
     {
         var materialIds = items.Select(i => i.MaterialId).Distinct().ToList();
         var materials = await _db.Materials
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .Where(m => materialIds.Contains(m.Id))
             .ToListAsync();
 
@@ -553,7 +676,7 @@ public class RequestWorkflowService : IRequestWorkflowService
                     .ThenInclude(m => m.Unit)
             .Include(r => r.RequestItems)
                 .ThenInclude(i => i.Material)
-                    .ThenInclude(m => m.InventoryStock)
+                    .ThenInclude(m => m.StockRows)
             .Include(r => r.StatusHistories)
                 .ThenInclude(h => h.ChangedByNavigation)
             .FirstOrDefaultAsync(r => r.Id == requestId)
@@ -564,21 +687,24 @@ public class RequestWorkflowService : IRequestWorkflowService
 
     private static MaterialRequestDto MapToDto(MaterialRequest r)
     {
-        var items = r.RequestItems.OrderBy(i => i.CreatedAt).Select(i => new RequestItemDto
+        var items = r.RequestItems.OrderBy(i => i.CreatedAt).Select(i =>
         {
-            Id = i.Id,
-            MaterialId = i.MaterialId,
-            MaterialCode = i.Material?.MaterialCode ?? "",
-            MaterialName = i.Material?.Name ?? "",
-            UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
-            RequestedQuantity = i.RequestedQuantity,
-            ActualQuantity = i.ActualQuantity,
-            ConfirmedQuantity = i.ConfirmedQuantity,
-            Remarks = i.Remarks,
-            AvailableStock = r.RequestType == RequestType.Out ? i.Material?.InventoryStock?.Quantity : null,
-            StockWarning = r.RequestType == RequestType.Out
-                && i.Material?.InventoryStock != null
-                && i.RequestedQuantity > i.Material.InventoryStock.Quantity
+            var currentStock = i.Material?.StockRows.Sum(s => s.Quantity) ?? 0m;
+            return new RequestItemDto
+            {
+                Id = i.Id,
+                MaterialId = i.MaterialId,
+                MaterialCode = i.Material?.MaterialCode ?? "",
+                MaterialName = i.Material?.Name ?? "",
+                UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
+                RequestedQuantity = i.RequestedQuantity,
+                ActualQuantity = i.ActualQuantity,
+                ConfirmedQuantity = i.ConfirmedQuantity,
+                Remarks = i.Remarks,
+                AvailableStock = r.RequestType == RequestType.Out ? currentStock : null,
+                StockWarning = r.RequestType == RequestType.Out
+                    && i.RequestedQuantity > currentStock
+            };
         }).ToList();
 
         var history = r.StatusHistories
@@ -663,6 +789,8 @@ public class RequestWorkflowService : IRequestWorkflowService
             RequestedAt = r.RequestedAt,
             SubmittedAt = r.SubmittedAt,
             CompletedAt = r.CompletedAt,
+            ExpiresAt = r.ExpiresAt,
+            GateVarianceRemarks = r.GateVarianceRemarks,
             CreatedAt = r.CreatedAt,
             UpdatedAt = r.UpdatedAt,
             RowVersion = r.RowVersion,

@@ -11,9 +11,44 @@ public static class DbConnectionHelper
         var rawConnStr = configuration.GetConnectionString("DefaultConnection") 
                          ?? "Host=localhost;Port=5432;Database=FactoryManagementSystem;Username=postgres;Password=${DB_PASSWORD}";
 
-        var password = Environment.GetEnvironmentVariable("DB_PASSWORD") 
-                       ?? configuration["DB_PASSWORD"] 
-                       ?? "";
+        var password = Environment.GetEnvironmentVariable("DB_PASSWORD");
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            password = configuration["DB_PASSWORD"];
+        }
+
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            var searchDir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            while (searchDir != null)
+            {
+                foreach (var envName in new[] { ".env.test", ".env" })
+                {
+                    var candidate = System.IO.Path.Combine(searchDir.FullName, envName);
+                    if (System.IO.File.Exists(candidate))
+                    {
+                        foreach (var line in System.IO.File.ReadAllLines(candidate))
+                        {
+                            var trimmed = line.Trim();
+                            if (trimmed.StartsWith("#") || string.IsNullOrWhiteSpace(trimmed)) continue;
+                            if (trimmed.StartsWith("DB_PASSWORD=", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var val = trimmed.Substring("DB_PASSWORD=".Length).Trim().Trim('"').Trim('\'');
+                                if (!string.IsNullOrWhiteSpace(val))
+                                {
+                                    password = val;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!string.IsNullOrWhiteSpace(password)) break;
+                    }
+                }
+                if (!string.IsNullOrWhiteSpace(password)) break;
+                searchDir = searchDir.Parent;
+            }
+        }
+        password ??= "";
 
         var host = Environment.GetEnvironmentVariable("DB_HOST") 
                    ?? configuration["DB_HOST"];
@@ -41,6 +76,20 @@ public static class DbConnectionHelper
         if (!string.IsNullOrWhiteSpace(user))
         {
             resolved = Regex.Replace(resolved, @"Username=[^;]+", $"Username={user}", RegexOptions.IgnoreCase);
+        }
+
+        var isTestContext = Environment.GetEnvironmentVariable("TEST_RUN") == "true"
+            || AppDomain.CurrentDomain.GetAssemblies().Any(a => a.FullName != null && (a.FullName.StartsWith("FactoryMms.Tests") || a.FullName.StartsWith("xunit")));
+
+        if (isTestContext)
+        {
+            var match = Regex.Match(resolved, @"Database=([^;]+)", RegexOptions.IgnoreCase);
+            if (match.Success && match.Groups[1].Value.Trim().Equals("FactoryManagementSystem", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "SAFETY GUARD: Connection string points to production database 'FactoryManagementSystem' during a test run! " +
+                    "Tests must run against 'FactoryManagementSystem_Test'. Resolved: " + resolved);
+            }
         }
 
         return resolved;

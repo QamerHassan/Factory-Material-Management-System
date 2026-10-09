@@ -11,8 +11,9 @@ public class SubmitInspectionDtoValidator : AbstractValidator<SubmitInspectionDt
         RuleFor(x => x.Result)
             .NotEmpty().WithMessage("Inspection result is required.")
             .Must(r => string.Equals(r, "ACCEPTED", StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(r, "REJECTED", StringComparison.OrdinalIgnoreCase))
-            .WithMessage("Result must be either 'ACCEPTED' or 'REJECTED'.");
+                       string.Equals(r, "REJECTED", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(r, "QUARANTINE", StringComparison.OrdinalIgnoreCase))
+            .WithMessage("Result must be 'ACCEPTED', 'REJECTED', or 'QUARANTINE'.");
 
         When(x => string.Equals(x.Result, "REJECTED", StringComparison.OrdinalIgnoreCase), () =>
         {

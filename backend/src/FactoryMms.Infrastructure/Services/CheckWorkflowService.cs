@@ -132,7 +132,7 @@ public class CheckWorkflowService : ICheckWorkflowService
                     .ThenInclude(m => m.Unit)
             .Include(r => r.RequestItems)
                 .ThenInclude(i => i.Material)
-                    .ThenInclude(m => m.InventoryStock)
+                    .ThenInclude(m => m.StockRows)
             .FirstOrDefaultAsync(r => r.Id == requestId)
             ?? throw new KeyNotFoundException($"Request {requestId} not found.");
 
@@ -150,20 +150,23 @@ public class CheckWorkflowService : ICheckWorkflowService
             throw new InvalidOperationException($"Request {request.RequestNo} is in status '{request.Status}' and cannot be inspected.");
         }
 
-        var items = request.RequestItems.OrderBy(i => i.CreatedAt).Select(i => new CheckDetailItemDto
+        var items = request.RequestItems.OrderBy(i => i.CreatedAt).Select(i =>
         {
-            Id = i.Id,
-            MaterialId = i.MaterialId,
-            MaterialCode = i.Material?.MaterialCode ?? "",
-            MaterialName = i.Material?.Name ?? "",
-            UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
-            RequestedQuantity = i.RequestedQuantity,
-            ActualQuantity = i.ActualQuantity,
-            Remarks = i.Remarks,
-            AvailableStock = request.RequestType == RequestType.Out ? i.Material?.InventoryStock?.Quantity : null,
-            StockWarning = request.RequestType == RequestType.Out
-                && i.Material?.InventoryStock != null
-                && i.RequestedQuantity > i.Material.InventoryStock.Quantity
+            var currentStock = i.Material?.StockRows.Sum(s => s.Quantity) ?? 0m;
+            return new CheckDetailItemDto
+            {
+                Id = i.Id,
+                MaterialId = i.MaterialId,
+                MaterialCode = i.Material?.MaterialCode ?? "",
+                MaterialName = i.Material?.Name ?? "",
+                UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
+                RequestedQuantity = i.RequestedQuantity,
+                ActualQuantity = i.ActualQuantity,
+                Remarks = i.Remarks,
+                AvailableStock = request.RequestType == RequestType.Out ? currentStock : null,
+                StockWarning = request.RequestType == RequestType.Out
+                    && i.RequestedQuantity > currentStock
+            };
         }).ToList();
 
         InspectionDetailDto? inspectionDto = null;
@@ -237,14 +240,14 @@ public class CheckWorkflowService : ICheckWorkflowService
         }
 
         var resultUpper = dto.Result.Trim().ToUpperInvariant();
-        if (resultUpper != "ACCEPTED" && resultUpper != "REJECTED")
+        if (resultUpper != "ACCEPTED" && resultUpper != "REJECTED" && resultUpper != "QUARANTINE")
         {
-            throw new ArgumentException("Result must be either 'ACCEPTED' or 'REJECTED'.");
+            throw new ArgumentException("Result must be 'ACCEPTED', 'REJECTED', or 'QUARANTINE'.");
         }
 
         var reqItemMap = request.RequestItems.ToDictionary(i => i.Id);
 
-        if (resultUpper == "ACCEPTED")
+        if (resultUpper == "ACCEPTED" || resultUpper == "QUARANTINE")
         {
             // Must contain exactly all items
             if (dto.Items == null || dto.Items.Count != request.RequestItems.Count)
@@ -287,6 +290,74 @@ public class CheckWorkflowService : ICheckWorkflowService
                 if (!allowAbove && itemInput.ActualQuantity.Value > reqItem.RequestedQuantity)
                 {
                     throw new ArgumentException($"Actual quantity ({itemInput.ActualQuantity.Value}) cannot exceed requested quantity ({reqItem.RequestedQuantity}) for material '{reqItem.Material.Name}'.");
+                }
+
+                // Quality checklist validation
+                bool failedQuality = false;
+                string qualityFailReason = "";
+
+                if (itemInput.PackagingIntact.HasValue && !itemInput.PackagingIntact.Value)
+                {
+                    failedQuality = true;
+                    qualityFailReason = "Packaging is damaged or compromised";
+                }
+                else if (itemInput.SmellAppearanceOk.HasValue && !itemInput.SmellAppearanceOk.Value)
+                {
+                    failedQuality = true;
+                    qualityFailReason = "Smell or visual appearance check failed";
+                }
+                else if (itemInput.LabelLegible.HasValue && !itemInput.LabelLegible.Value)
+                {
+                    failedQuality = true;
+                    qualityFailReason = "Label is missing or illegible";
+                }
+
+                // Cold/Frozen temperature check
+                if (!failedQuality && itemInput.TemperatureCelsius.HasValue && reqItem.Material != null)
+                {
+                    if (string.Equals(reqItem.Material.StorageType, "COLD", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (itemInput.TemperatureCelsius.Value < -2m || itemInput.TemperatureCelsius.Value > 8m)
+                        {
+                            failedQuality = true;
+                            qualityFailReason = $"Temperature {itemInput.TemperatureCelsius.Value}°C is out of allowable range (-2°C to 8°C) for COLD item";
+                        }
+                    }
+                    else if (string.Equals(reqItem.Material.StorageType, "FROZEN", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (itemInput.TemperatureCelsius.Value > -10m)
+                        {
+                            failedQuality = true;
+                            qualityFailReason = $"Temperature {itemInput.TemperatureCelsius.Value}°C is out of allowable range (<= -10°C) for FROZEN item";
+                        }
+                    }
+                }
+
+                // Perishable shelf life / expiry check
+                if (!failedQuality && itemInput.ExpiryDate.HasValue && reqItem.Material != null && reqItem.Material.IsPerishable)
+                {
+                    var nowUtc = DateTime.UtcNow;
+                    if (itemInput.ExpiryDate.Value <= nowUtc)
+                    {
+                        failedQuality = true;
+                        qualityFailReason = $"Batch has already expired ({itemInput.ExpiryDate.Value:yyyy-MM-dd})";
+                    }
+                    else if (reqItem.Material.ShelfLifeDays.HasValue && reqItem.Material.ShelfLifeDays.Value > 0)
+                    {
+                        var totalShelf = (decimal)reqItem.Material.ShelfLifeDays.Value;
+                        var remDays = (decimal)(itemInput.ExpiryDate.Value - nowUtc).TotalDays;
+                        var remPct = Math.Round((remDays / totalShelf) * 100m, 2);
+                        if (remPct < 70m)
+                        {
+                            failedQuality = true;
+                            qualityFailReason = $"Remaining shelf-life is {remPct:F1}%, below minimum required 70%";
+                        }
+                    }
+                }
+
+                if (failedQuality && resultUpper == "ACCEPTED")
+                {
+                    throw new ArgumentException($"Item '{reqItem.Material?.Name ?? reqItem.MaterialId.ToString()}' failed quality check ({qualityFailReason}). Failed items cannot be ACCEPTED; must be REJECTED or QUARANTINE.");
                 }
             }
 
@@ -366,13 +437,19 @@ public class CheckWorkflowService : ICheckWorkflowService
             _db.Inspections.Add(inspection);
 
             // 3. State transitions
-            if (resultUpper == "ACCEPTED")
+            if (resultUpper == "ACCEPTED" || resultUpper == "QUARANTINE")
             {
                 // Transition 1: PENDING_CHECK -> CHECKED
-                await TransitionInternalAsync(request, RequestStatus.Checked, currentUserId, dto.Remarks ?? "Physical check accepted");
+                var checkComment = resultUpper == "QUARANTINE"
+                    ? (dto.Remarks ?? "Physical check placed on QUARANTINE")
+                    : (dto.Remarks ?? "Physical check accepted");
+                await TransitionInternalAsync(request, RequestStatus.Checked, currentUserId, checkComment);
 
                 // Transition 2: CHECKED -> PENDING_APPROVAL
-                await TransitionInternalAsync(request, RequestStatus.PendingApproval, null, "Auto-moved to pending approval");
+                var approvalComment = resultUpper == "QUARANTINE"
+                    ? "Auto-moved to pending approval (QUARANTINED)"
+                    : "Auto-moved to pending approval";
+                await TransitionInternalAsync(request, RequestStatus.PendingApproval, null, approvalComment);
 
                 // Notify MANAGERS
                 var managers = await _db.Users
@@ -386,8 +463,10 @@ public class CheckWorkflowService : ICheckWorkflowService
                     {
                         Id = Guid.NewGuid(),
                         UserId = manager.Id,
-                        Title = "Request Awaiting Approval",
-                        Message = $"Request {request.RequestNo} checked and awaiting approval",
+                        Title = resultUpper == "QUARANTINE" ? "Request Quarantined - Awaiting Approval" : "Request Awaiting Approval",
+                        Message = resultUpper == "QUARANTINE"
+                            ? $"Request {request.RequestNo} failed QC checks and placed in QUARANTINE, awaiting manager approval."
+                            : $"Request {request.RequestNo} checked and awaiting approval",
                         NotificationType = "REQUEST_APPROVAL",
                         IsRead = false,
                         CreatedAt = now
@@ -399,8 +478,10 @@ public class CheckWorkflowService : ICheckWorkflowService
                 {
                     Id = Guid.NewGuid(),
                     UserId = request.RequestedBy,
-                    Title = "Request Passed Physical Check",
-                    Message = $"Your request {request.RequestNo} passed the physical check",
+                    Title = resultUpper == "QUARANTINE" ? "Request Placed in Quarantine" : "Request Passed Physical Check",
+                    Message = resultUpper == "QUARANTINE"
+                        ? $"Your request {request.RequestNo} was placed in QUARANTINE during physical check."
+                        : $"Your request {request.RequestNo} passed the physical check",
                     NotificationType = "REQUEST_STATUS",
                     IsRead = false,
                     CreatedAt = now
@@ -430,8 +511,15 @@ public class CheckWorkflowService : ICheckWorkflowService
             _logger.LogInformation("Inspection submitted for {RequestNo}: {Result} by {UserId}",
                 request.RequestNo, resultUpper, currentUserId);
 
+            string auditAction = resultUpper switch
+            {
+                "ACCEPTED" => "CHECK_ACCEPT",
+                "QUARANTINE" => "CHECK_QUARANTINE",
+                _ => "CHECK_REJECT"
+            };
+
             await _audit.LogAsync(
-                resultUpper == "ACCEPTED" ? "CHECK_ACCEPT" : "CHECK_REJECT",
+                auditAction,
                 "MaterialRequest",
                 request.Id,
                 new { Status = RequestStatus.PendingCheck },
@@ -594,26 +682,29 @@ public class CheckWorkflowService : ICheckWorkflowService
                     .ThenInclude(m => m.Unit)
             .Include(r => r.RequestItems)
                 .ThenInclude(i => i.Material)
-                    .ThenInclude(m => m.InventoryStock)
+                    .ThenInclude(m => m.StockRows)
             .Include(r => r.StatusHistories)
                 .ThenInclude(h => h.ChangedByNavigation)
             .FirstOrDefaultAsync(r => r.Id == requestId)
             ?? throw new KeyNotFoundException("Request not found.");
 
-        var items = request.RequestItems.OrderBy(i => i.CreatedAt).Select(i => new RequestItemDto
+        var items = request.RequestItems.OrderBy(i => i.CreatedAt).Select(i =>
         {
-            Id = i.Id,
-            MaterialId = i.MaterialId,
-            MaterialCode = i.Material?.MaterialCode ?? "",
-            MaterialName = i.Material?.Name ?? "",
-            UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
-            RequestedQuantity = i.RequestedQuantity,
-            ActualQuantity = i.ActualQuantity,
-            Remarks = i.Remarks,
-            AvailableStock = request.RequestType == RequestType.Out ? i.Material?.InventoryStock?.Quantity : null,
-            StockWarning = request.RequestType == RequestType.Out
-                && i.Material?.InventoryStock != null
-                && i.RequestedQuantity > i.Material.InventoryStock.Quantity
+            var currentStock = i.Material?.StockRows.Sum(s => s.Quantity) ?? 0m;
+            return new RequestItemDto
+            {
+                Id = i.Id,
+                MaterialId = i.MaterialId,
+                MaterialCode = i.Material?.MaterialCode ?? "",
+                MaterialName = i.Material?.Name ?? "",
+                UnitAbbreviation = i.Material?.Unit?.Abbreviation ?? "",
+                RequestedQuantity = i.RequestedQuantity,
+                ActualQuantity = i.ActualQuantity,
+                Remarks = i.Remarks,
+                AvailableStock = request.RequestType == RequestType.Out ? currentStock : null,
+                StockWarning = request.RequestType == RequestType.Out
+                    && i.RequestedQuantity > currentStock
+            };
         }).ToList();
 
         var history = request.StatusHistories

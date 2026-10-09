@@ -1,5 +1,7 @@
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 
 namespace FactoryMms.Api.Middleware;
 
@@ -10,10 +12,12 @@ namespace FactoryMms.Api.Middleware;
 public class SecurityHeadersMiddleware
 {
     private readonly RequestDelegate _next;
+    private readonly IWebHostEnvironment _env;
 
-    public SecurityHeadersMiddleware(RequestDelegate next)
+    public SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment env)
     {
         _next = next;
+        _env = env;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -35,8 +39,20 @@ public class SecurityHeadersMiddleware
         // Restrict browser features not needed by a JSON API
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
 
-        // Content-Security-Policy: this is a pure API — no scripts, no frames, no styles
-        headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+        // In non-Production environments, skip the strict CSP on Swagger routes so that
+        // Swagger UI can load its bundled scripts and stylesheets without being blocked.
+        var isSwaggerPath = context.Request.Path.StartsWithSegments("/swagger");
+        if (!_env.IsProduction() && isSwaggerPath)
+        {
+            // Permissive CSP for Swagger UI only in dev/staging
+            headers["Content-Security-Policy"] =
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'";
+        }
+        else
+        {
+            // Strict CSP for all API endpoints — no scripts, no frames, no styles
+            headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+        }
 
         // HSTS: only send when the response is already being served over HTTPS.
         // Do NOT force HTTPS in the header itself — that is a server/reverse-proxy concern.

@@ -51,6 +51,13 @@ public class GlobalExceptionMiddleware
 
         switch (exception)
         {
+            case FactoryMms.Application.Exceptions.GateVarianceException varEx:
+                statusCode = HttpStatusCode.UnprocessableEntity;
+                response.Code = "GATE_VARIANCE_EXCEEDED";
+                response.Message = varEx.Result.Message;
+                response.Details = varEx.Result;
+                break;
+
             case InvalidCredentialException credEx:
                 statusCode = HttpStatusCode.Unauthorized;
                 response.Code = "UNAUTHORIZED";
@@ -105,6 +112,12 @@ public class GlobalExceptionMiddleware
                 statusCode = HttpStatusCode.ServiceUnavailable;
                 response.Code = "SERVICE_UNAVAILABLE";
                 response.Message = "The database service is temporarily busy or unavailable. Please retry your request shortly.";
+                break;
+
+            case FactoryMms.Application.Exceptions.ValidationException appValEx:
+                statusCode = HttpStatusCode.BadRequest;
+                response.Code = "VALIDATION_ERROR";
+                response.Message = appValEx.Message;
                 break;
 
             case ValidationException valEx:

@@ -119,7 +119,7 @@ CREATE TABLE public.inspections (
     result character varying(20) NOT NULL,
     remarks character varying(1000),
     checked_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT chk_inspection_result CHECK (((result)::text = ANY ((ARRAY['ACCEPTED'::character varying, 'REJECTED'::character varying])::text[])))
+    CONSTRAINT chk_inspection_result CHECK (((result)::text = ANY ((ARRAY['ACCEPTED'::character varying, 'REJECTED'::character varying, 'QUARANTINE'::character varying])::text[])))
 );
 
 

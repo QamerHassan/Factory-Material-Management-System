@@ -19,3 +19,19 @@ public class TooManyRequestsException : Exception
 {
     public TooManyRequestsException(string message) : base(message) { }
 }
+
+public class GateVarianceException : Exception
+{
+    public FactoryMms.Application.DTOs.Requests.GateVarianceResultDto Result { get; }
+
+    public GateVarianceException(FactoryMms.Application.DTOs.Requests.GateVarianceResultDto result) 
+        : base(result.Message)
+    {
+        Result = result;
+    }
+}
+
+public class ValidationException : Exception
+{
+    public ValidationException(string message) : base(message) { }
+}

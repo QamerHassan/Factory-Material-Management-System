@@ -117,6 +117,50 @@ public class DbHealthService : IDbHealthService
             throw new InvalidOperationException($"CRITICAL: Database schema validation failed! The following {report.MissingTables.Count} required table(s) are missing in '{report.Database}': {missingList}");
         }
 
-        _logger.LogInformation("Database connection verified successfully. Database: {Database}, Total Tables: {TableCount}", report.Database, report.TableCount);
+        // Verify ledger immutability trigger is present and enabled.
+        // tgenabled values: 'O' = always fires, 'A' = always fires (replica-safe),
+        //                   'D' = disabled, 'R' = replica only, 'Q' = security barrier only.
+        // Only 'O' and 'A' are acceptable.
+        var connection = _dbContext.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync();
+        }
+
+        const string triggerName = "trg_inventory_transactions_immutable";
+        using (var trgCmd = connection.CreateCommand())
+        {
+            trgCmd.CommandText =
+                $"SELECT tgname, tgenabled::text FROM pg_trigger WHERE tgname = '{triggerName}';";
+            using (var trgReader = await trgCmd.ExecuteReaderAsync())
+            {
+                if (!await trgReader.ReadAsync())
+                {
+                    var msg = $"CRITICAL INTEGRITY ERROR: Ledger immutability trigger '{triggerName}' " +
+                              $"is MISSING from database '{report.Database}'. " +
+                              "Apply Phase6_GateAndInventoryHardening.sql to restore it.";
+                    _logger.LogError(msg);
+                    throw new InvalidOperationException(msg);
+                }
+
+                var enabled = trgReader.GetString(1);
+                if (enabled != "O" && enabled != "A")
+                {
+                    var msg = $"CRITICAL INTEGRITY ERROR: Ledger immutability trigger '{triggerName}' " +
+                              $"is NOT active (tgenabled='{enabled}') in database '{report.Database}'. " +
+                              "Run: ALTER TABLE inventory_transactions ENABLE TRIGGER ALL;";
+                    _logger.LogError(msg);
+                    throw new InvalidOperationException(msg);
+                }
+
+                _logger.LogInformation(
+                    "Ledger immutability trigger '{Trigger}' verified ENABLED (tgenabled='{Enabled}').",
+                    triggerName, enabled);
+            }
+        }
+
+        _logger.LogInformation(
+            "Database verified. Database: {Database}, Tables: {TableCount}",
+            report.Database, report.TableCount);
     }
 }

@@ -42,6 +42,10 @@ public class CreateUnitDtoValidator : AbstractValidator<CreateUnitDto>
         RuleFor(x => x.Abbreviation)
             .NotEmpty().WithMessage("Unit abbreviation is required.")
             .MaximumLength(20).WithMessage("Unit abbreviation must not exceed 20 characters.");
+
+        RuleFor(x => x.UnitType)
+            .Must(t => string.IsNullOrEmpty(t) || t == "WEIGHT_VOLUME" || t == "COUNTED")
+            .WithMessage("UnitType must be WEIGHT_VOLUME or COUNTED.");
     }
 }
 
@@ -56,6 +60,10 @@ public class UpdateUnitDtoValidator : AbstractValidator<UpdateUnitDto>
         RuleFor(x => x.Abbreviation)
             .NotEmpty().WithMessage("Unit abbreviation is required.")
             .MaximumLength(20).WithMessage("Unit abbreviation must not exceed 20 characters.");
+
+        RuleFor(x => x.UnitType)
+            .Must(t => string.IsNullOrEmpty(t) || t == "WEIGHT_VOLUME" || t == "COUNTED")
+            .WithMessage("UnitType must be WEIGHT_VOLUME or COUNTED.");
     }
 }
 

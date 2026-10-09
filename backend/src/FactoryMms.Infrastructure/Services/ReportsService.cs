@@ -75,7 +75,7 @@ public class ReportsService : IReportsService
                 m.Id,
                 m.MinimumStock,
                 m.MaximumStock,
-                StockQty = m.InventoryStock != null ? m.InventoryStock.Quantity : 0m
+                StockQty = m.StockRows.Sum(s => s.Quantity)
             })
             .ToListAsync();
 
@@ -257,7 +257,7 @@ public class ReportsService : IReportsService
             .AsNoTracking()
             .Include(m => m.Category)
             .Include(m => m.Unit)
-            .Include(m => m.InventoryStock)
+            .Include(m => m.StockRows)
             .Where(m => m.IsActive);
 
         if (!string.IsNullOrWhiteSpace(filter?.CategoryId) && Guid.TryParse(filter.CategoryId, out var catId))
@@ -279,10 +279,10 @@ public class ReportsService : IReportsService
                 MaterialName = m.Name,
                 CategoryName = m.Category.Name,
                 UnitAbbreviation = m.Unit.Abbreviation,
-                CurrentStock = m.InventoryStock != null ? m.InventoryStock.Quantity : 0m,
+                CurrentStock = m.StockRows.Sum(s => s.Quantity),
                 m.MinimumStock,
                 m.MaximumStock,
-                StockUpdatedAt = m.InventoryStock != null ? m.InventoryStock.UpdatedAt : m.CreatedAt
+                StockUpdatedAt = m.StockRows.OrderByDescending(s => s.UpdatedAt).Select(s => (DateTime?)s.UpdatedAt).FirstOrDefault() ?? m.CreatedAt
             })
             .ToListAsync();
 

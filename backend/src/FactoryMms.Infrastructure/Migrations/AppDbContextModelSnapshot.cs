@@ -125,6 +125,81 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.ToTable("audit_logs", (string)null);
                 });
 
+            modelBuilder.Entity("FactoryMms.Domain.Entities.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("ContactPerson")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("contact_person");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("CustomerType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("RETAIL_SHOP")
+                        .HasColumnName("customer_type");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("customers_pkey");
+
+                    b.HasIndex(new[] { "Code" }, "customers_code_key")
+                        .IsUnique();
+
+                    b.ToTable("customers", (string)null);
+                });
+
             modelBuilder.Entity("FactoryMms.Domain.Entities.Driver", b =>
                 {
                     b.Property<Guid>("Id")
@@ -278,6 +353,14 @@ namespace FactoryMms.Infrastructure.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
                     b.Property<Guid>("MaterialId")
                         .HasColumnType("uuid")
                         .HasColumnName("material_id");
@@ -298,7 +381,13 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("inventory_stock_pkey");
 
-                    b.HasIndex(new[] { "MaterialId" }, "inventory_stock_material_id_key")
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex(new[] { "BatchId" }, "idx_stock_batch");
+
+                    b.HasIndex(new[] { "MaterialId" }, "idx_stock_material");
+
+                    b.HasIndex(new[] { "MaterialId", "BatchId", "LocationId" }, "uq_stock_mat_batch_loc")
                         .IsUnique();
 
                     b.ToTable("inventory_stock", (string)null);
@@ -312,11 +401,19 @@ namespace FactoryMms.Infrastructure.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
 
                     b.Property<Guid>("MaterialId")
                         .HasColumnType("uuid")
@@ -361,6 +458,10 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("inventory_transactions_pkey");
 
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("LocationId");
+
                     b.HasIndex("PerformedBy");
 
                     b.HasIndex(new[] { "CreatedAt" }, "idx_inv_trans_created");
@@ -397,17 +498,36 @@ namespace FactoryMms.Infrastructure.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<decimal?>("GateVarianceTolerancePct")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("gate_variance_tolerance_pct");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsPerishable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_perishable");
+
                     b.Property<string>("MaterialCode")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("material_code");
+
+                    b.Property<string>("MaterialType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("RAW_MATERIAL")
+                        .HasColumnName("material_type");
 
                     b.Property<decimal?>("MaximumStock")
                         .HasPrecision(18, 3)
@@ -426,6 +546,18 @@ namespace FactoryMms.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
+
+                    b.Property<int?>("ShelfLifeDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("shelf_life_days");
+
+                    b.Property<string>("StorageType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("DRY")
+                        .HasColumnName("storage_type");
 
                     b.Property<Guid>("UnitId")
                         .HasColumnType("uuid")
@@ -450,6 +582,76 @@ namespace FactoryMms.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("materials", (string)null);
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.MaterialBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("BatchNo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("batch_no");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTime?>("ExpiryDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expiry_date");
+
+                    b.Property<DateTime?>("ManufacturedDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("manufactured_date");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<Guid?>("SourceRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_request_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("AVAILABLE")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SupplierBatchRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("supplier_batch_ref");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("material_batches_pkey");
+
+                    b.HasIndex("SourceRequestId");
+
+                    b.HasIndex(new[] { "ExpiryDate" }, "idx_batches_expiry");
+
+                    b.HasIndex(new[] { "MaterialId" }, "idx_batches_material");
+
+                    b.HasIndex(new[] { "MaterialId", "BatchNo" }, "uq_batch_material_no")
+                        .IsUnique();
+
+                    b.ToTable("material_batches", (string)null);
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.MaterialCategory", b =>
@@ -518,6 +720,14 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.Property<Guid?>("DriverId")
                         .HasColumnType("uuid")
                         .HasColumnName("driver_id");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("GateVarianceRemarks")
+                        .HasColumnType("text")
+                        .HasColumnName("gate_variance_remarks");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
@@ -734,13 +944,18 @@ namespace FactoryMms.Infrastructure.Migrations
 
                     b.Property<string>("QrValue")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
                         .HasColumnName("qr_value");
 
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("request_id");
+
+                    b.Property<string>("TokenNonce")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("token_nonce");
 
                     b.HasKey("Id")
                         .HasName("qr_codes_pkey");
@@ -935,6 +1150,155 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.ToTable("roles", (string)null);
                 });
 
+            modelBuilder.Entity("FactoryMms.Domain.Entities.StockAdjustmentRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("AdjustmentType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("adjustment_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionRemarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("decision_remarks");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("PENDING")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("stock_adjustment_requests_pkey");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DecidedBy");
+
+                    b.HasIndex(new[] { "MaterialId" }, "idx_stock_adjustment_requests_material");
+
+                    b.HasIndex(new[] { "Status" }, "idx_stock_adjustment_requests_status");
+
+                    b.ToTable("stock_adjustment_requests", (string)null);
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.StorageLocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal?>("CapacityKg")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("capacity_kg");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<decimal?>("MaxTempC")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)")
+                        .HasColumnName("max_temp_c");
+
+                    b.Property<decimal?>("MinTempC")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)")
+                        .HasColumnName("min_temp_c");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("StorageType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("DRY")
+                        .HasColumnName("storage_type");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("storage_locations_pkey");
+
+                    b.HasIndex(new[] { "Code" }, "storage_locations_code_key")
+                        .IsUnique();
+
+                    b.ToTable("storage_locations", (string)null);
+                });
+
             modelBuilder.Entity("FactoryMms.Domain.Entities.Supplier", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1013,6 +1377,14 @@ namespace FactoryMms.Infrastructure.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<string>("UnitType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("COUNTED")
+                        .HasColumnName("unit_type");
+
                     b.HasKey("Id")
                         .HasName("units_pkey");
 
@@ -1023,6 +1395,50 @@ namespace FactoryMms.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("units", (string)null);
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.UnitConversion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<decimal>("Factor")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("factor");
+
+                    b.Property<Guid>("FromUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_unit_id");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<Guid>("ToUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_unit_id");
+
+                    b.HasKey("Id")
+                        .HasName("unit_conversions_pkey");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("ToUnitId");
+
+                    b.HasIndex(new[] { "FromUnitId", "ToUnitId", "MaterialId" }, "uq_unit_conversion")
+                        .IsUnique();
+
+                    b.ToTable("unit_conversions", (string)null);
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.User", b =>
@@ -1056,6 +1472,12 @@ namespace FactoryMms.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("MustChangePassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("must_change_password");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -1249,18 +1671,47 @@ namespace FactoryMms.Infrastructure.Migrations
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.InventoryStock", b =>
                 {
+                    b.HasOne("FactoryMms.Domain.Entities.MaterialBatch", "Batch")
+                        .WithMany("StockRows")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_batch");
+
+                    b.HasOne("FactoryMms.Domain.Entities.StorageLocation", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_stock_location");
+
                     b.HasOne("FactoryMms.Domain.Entities.Material", "Material")
-                        .WithOne("InventoryStock")
-                        .HasForeignKey("FactoryMms.Domain.Entities.InventoryStock", "MaterialId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .WithMany("StockRows")
+                        .HasForeignKey("MaterialId")
                         .IsRequired()
                         .HasConstraintName("fk_stock_material");
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Location");
 
                     b.Navigation("Material");
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.InventoryTransaction", b =>
                 {
+                    b.HasOne("FactoryMms.Domain.Entities.MaterialBatch", "Batch")
+                        .WithMany("Transactions")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trans_batch");
+
+                    b.HasOne("FactoryMms.Domain.Entities.StorageLocation", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_trans_location");
+
                     b.HasOne("FactoryMms.Domain.Entities.Material", "Material")
                         .WithMany("InventoryTransactions")
                         .HasForeignKey("MaterialId")
@@ -1277,6 +1728,10 @@ namespace FactoryMms.Infrastructure.Migrations
                         .WithMany("InventoryTransactions")
                         .HasForeignKey("RequestId")
                         .HasConstraintName("fk_trans_request");
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Location");
 
                     b.Navigation("Material");
 
@@ -1302,6 +1757,25 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Unit");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.MaterialBatch", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.Material", "Material")
+                        .WithMany("Batches")
+                        .HasForeignKey("MaterialId")
+                        .IsRequired()
+                        .HasConstraintName("fk_batch_material");
+
+                    b.HasOne("FactoryMms.Domain.Entities.MaterialRequest", "SourceRequest")
+                        .WithMany()
+                        .HasForeignKey("SourceRequestId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_batch_request");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("SourceRequest");
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.MaterialRequest", b =>
@@ -1412,6 +1886,61 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.Navigation("Request");
                 });
 
+            modelBuilder.Entity("FactoryMms.Domain.Entities.StockAdjustmentRequest", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.User", "CreatedByNavigation")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_adj_created_by");
+
+                    b.HasOne("FactoryMms.Domain.Entities.User", "DecidedByNavigation")
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .HasConstraintName("fk_stock_adj_decided_by");
+
+                    b.HasOne("FactoryMms.Domain.Entities.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_adj_material");
+
+                    b.Navigation("CreatedByNavigation");
+
+                    b.Navigation("DecidedByNavigation");
+
+                    b.Navigation("Material");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.UnitConversion", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.Unit", "FromUnit")
+                        .WithMany()
+                        .HasForeignKey("FromUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_uc_from_unit");
+
+                    b.HasOne("FactoryMms.Domain.Entities.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_uc_material");
+
+                    b.HasOne("FactoryMms.Domain.Entities.Unit", "ToUnit")
+                        .WithMany()
+                        .HasForeignKey("ToUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_uc_to_unit");
+
+                    b.Navigation("FromUnit");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("ToUnit");
+                });
+
             modelBuilder.Entity("RolePermission", b =>
                 {
                     b.HasOne("FactoryMms.Domain.Entities.Permission", null)
@@ -1453,11 +1982,20 @@ namespace FactoryMms.Infrastructure.Migrations
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.Material", b =>
                 {
-                    b.Navigation("InventoryStock");
+                    b.Navigation("Batches");
 
                     b.Navigation("InventoryTransactions");
 
                     b.Navigation("RequestItems");
+
+                    b.Navigation("StockRows");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.MaterialBatch", b =>
+                {
+                    b.Navigation("StockRows");
+
+                    b.Navigation("Transactions");
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.MaterialCategory", b =>

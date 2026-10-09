@@ -59,6 +59,9 @@ public class CheckDetailItemDto
     public string? Remarks { get; set; }
     public decimal? AvailableStock { get; set; }
     public bool StockWarning { get; set; }
+    public bool IsPerishable { get; set; }
+    public string StorageType { get; set; } = "DRY";
+    public int? ShelfLifeDays { get; set; }
 }
 
 public class InspectionDetailDto
@@ -74,7 +77,7 @@ public class InspectionDetailDto
 
 public class SubmitInspectionDto
 {
-    public string Result { get; set; } = ""; // ACCEPTED | REJECTED
+    public string Result { get; set; } = ""; // ACCEPTED | REJECTED | QUARANTINE
     public string? Remarks { get; set; }
     public List<CheckItemInputDto> Items { get; set; } = new();
 }
@@ -84,6 +87,19 @@ public class CheckItemInputDto
     public Guid RequestItemId { get; set; }
     public decimal? ActualQuantity { get; set; }
     public string? Remarks { get; set; }
+
+    // Quality checklist
+    public bool? PackagingIntact { get; set; } = true;
+    public bool? SmellAppearanceOk { get; set; } = true;
+    public bool? LabelLegible { get; set; } = true;
+    public decimal? TemperatureCelsius { get; set; }
+
+    // Batch & expiry metadata
+    public string? BatchNo { get; set; }
+    public string? SupplierBatchRef { get; set; }
+    public DateTime? ManufacturedDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    public Guid? StorageLocationId { get; set; }
 }
 
 public class InspectionHistoryDto

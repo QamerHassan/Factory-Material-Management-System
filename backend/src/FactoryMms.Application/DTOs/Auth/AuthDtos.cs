@@ -11,6 +11,7 @@ public class UserDto
     public string FullName { get; set; } = string.Empty;
     public string? Phone { get; set; }
     public bool IsActive { get; set; }
+    public bool MustChangePassword { get; set; }
     public List<string> Roles { get; set; } = new();
     public List<string> Permissions { get; set; } = new();
 }
@@ -39,4 +40,30 @@ public class ChangePasswordRequestDto
     public string CurrentPassword { get; set; } = string.Empty;
     public string NewPassword { get; set; } = string.Empty;
 }
+
+public class CreateUserDto
+{
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+}
+
+public class UpdateUserStatusDto
+{
+    public bool IsActive { get; set; }
+}
+
+public class UpdateUserRoleDto
+{
+    public string Role { get; set; } = string.Empty;
+}
+
+public class AdminResetPasswordDto
+{
+    public string NewPassword { get; set; } = string.Empty;
+}
+
 

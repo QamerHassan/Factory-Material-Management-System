@@ -49,7 +49,6 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
 
     public Phase10Part2DataIntegrityTests(WebApplicationFactory<Program> factory)
     {
-        Environment.SetEnvironmentVariable("DB_PASSWORD", "8ETj7@Zv");
         Environment.SetEnvironmentVariable("JWT_SECRET",  "super_secret_jwt_key_factory_material_tracking_system_2026_secure!");
         Environment.SetEnvironmentVariable("SWAGGER_ENABLED", "true");
 
@@ -192,7 +191,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);
@@ -225,7 +224,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(client, matId);
@@ -250,7 +249,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);
@@ -279,7 +278,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);
@@ -310,7 +309,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);
@@ -343,7 +342,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);
@@ -387,7 +386,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(client, matId);
@@ -413,7 +412,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(client, matId);
@@ -437,7 +436,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         // DRAFT – not submitted
@@ -460,7 +459,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);
@@ -499,7 +498,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(client, matId);
@@ -537,7 +536,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req     = await CreateDraftAsync(c1, matId);
@@ -561,7 +560,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);
@@ -592,7 +591,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);
@@ -682,7 +681,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var (suppId, vehId, drvId, _, _) = await GetRequiredIdsAsync();
@@ -733,7 +732,7 @@ public class Phase10Part2DataIntegrityTests : IClassFixture<WebApplicationFactor
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            matId = (await db.Materials.FirstAsync(m => m.IsActive)).Id;
+            matId = (await db.Materials.FirstAsync(m => m.IsActive && !m.IsPerishable)).Id;
         }
 
         var req = await CreateDraftAsync(empClient, matId);

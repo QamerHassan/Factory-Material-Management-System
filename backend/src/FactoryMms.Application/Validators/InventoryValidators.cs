@@ -67,3 +67,43 @@ public class GlobalTransactionFilterParamsValidator : AbstractValidator<GlobalTr
             .WithMessage("Type must be one of: IN, OUT, ADJUSTMENT.");
     }
 }
+
+public class CreateAdjustmentDtoValidator : AbstractValidator<CreateAdjustmentDto>
+{
+    private static readonly string[] AllowedTypes = { "IN", "OUT" };
+
+    public CreateAdjustmentDtoValidator()
+    {
+        RuleFor(x => x.MaterialId)
+            .NotEmpty().WithMessage("Material ID is required.");
+
+        RuleFor(x => x.AdjustmentType)
+            .NotEmpty().WithMessage("Adjustment type is required.")
+            .Must(t => Array.Exists(AllowedTypes, a => a.Equals(t, StringComparison.OrdinalIgnoreCase)))
+            .WithMessage("Adjustment type must be either 'IN' or 'OUT'.");
+
+        RuleFor(x => x.Quantity)
+            .GreaterThan(0).WithMessage("Quantity must be greater than zero.");
+
+        RuleFor(x => x.Reason)
+            .NotEmpty().WithMessage("Reason is required.")
+            .MaximumLength(500).WithMessage("Reason cannot exceed 500 characters.");
+    }
+}
+
+public class DecideAdjustmentDtoValidator : AbstractValidator<DecideAdjustmentDto>
+{
+    private static readonly string[] AllowedActions = { "APPROVED", "REJECTED" };
+
+    public DecideAdjustmentDtoValidator()
+    {
+        RuleFor(x => x.Action)
+            .NotEmpty().WithMessage("Action is required.")
+            .Must(a => Array.Exists(AllowedActions, x => x.Equals(a, StringComparison.OrdinalIgnoreCase)))
+            .WithMessage("Action must be either 'APPROVED' or 'REJECTED'.");
+
+        RuleFor(x => x.Remarks)
+            .MaximumLength(500).WithMessage("Remarks cannot exceed 500 characters.");
+    }
+}
+

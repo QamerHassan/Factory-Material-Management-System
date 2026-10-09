@@ -2,9 +2,10 @@ import os
 from fastapi.testclient import TestClient
 from app.main import app
 
-# ── Shared test key (matches the default in main.py / env var) ────────────────
-_VALID_KEY = os.getenv("AI_SERVICE_API_KEY", "factory-material-ai-internal-key-2026")
+# ── Shared test key (matches env var set in conftest.py) ──────────────────────
+_VALID_KEY = os.environ.get("AI_SERVICE_API_KEY", "test-ai-key-secure-random-32-chars-long-2026")
 _INVALID_KEY = "wrong-key-totally-invalid"
+
 
 client = TestClient(app)
 

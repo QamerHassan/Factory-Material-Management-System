@@ -37,7 +37,6 @@ public class Phase5ApprovalTests : IClassFixture<WebApplicationFactory<Program>>
 
     public Phase5ApprovalTests(WebApplicationFactory<Program> factory)
     {
-        Environment.SetEnvironmentVariable("DB_PASSWORD",  "8ETj7@Zv");
         Environment.SetEnvironmentVariable("JWT_SECRET",   "super_secret_jwt_key_factory_material_tracking_system_2026_secure!");
         Environment.SetEnvironmentVariable("SWAGGER_ENABLED", "true");
 
@@ -295,7 +294,7 @@ public class Phase5ApprovalTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task SegregationOfDuties_RequesterCannotApproveOwnRequest_ShouldReturnError()
     {
         // Admin creates a request
-        var adminClient = await AuthClientAsync(AdminUser, AdminPass);
+        var testOpsClient = await AuthClientAsync("testops", "TestOps123!");
         var (suppId, vehId, drvId, matId) = await GetMasterIdsAsync();
 
         var createPayload = new CreateRequestDto
@@ -304,18 +303,18 @@ public class Phase5ApprovalTests : IClassFixture<WebApplicationFactory<Program>>
             SupplierId = suppId,
             VehicleId = vehId,
             DriverId = drvId,
-            Reason = "Admin self request",
+            Reason = "TestOps self request",
             Items = new List<RequestItemInputDto>
             {
                 new() { MaterialId = matId, RequestedQuantity = 5m }
             }
         };
 
-        var createResp = await adminClient.PostAsync("/api/v1/requests", Json(createPayload));
+        var createResp = await testOpsClient.PostAsync("/api/v1/requests", Json(createPayload));
         createResp.StatusCode.Should().Be(HttpStatusCode.Created);
         var req = (await ParseAsync<MaterialRequestDto>(createResp))!;
 
-        var submitResp = await adminClient.PostAsync($"/api/v1/requests/{req.Id}/submit", null);
+        var submitResp = await testOpsClient.PostAsync($"/api/v1/requests/{req.Id}/submit", null);
         submitResp.StatusCode.Should().Be(HttpStatusCode.OK);
         req = (await ParseAsync<MaterialRequestDto>(submitResp))!;
 
@@ -334,7 +333,7 @@ public class Phase5ApprovalTests : IClassFixture<WebApplicationFactory<Program>>
         checkResp.StatusCode.Should().Be(HttpStatusCode.OK);
         req = (await ParseAsync<MaterialRequestDto>(checkResp))!;
 
-        // Admin tries to approve their own request
+        // testops tries to approve their own request
         var approveDto = new SubmitApprovalDto
         {
             Action = "APPROVED",
@@ -342,7 +341,7 @@ public class Phase5ApprovalTests : IClassFixture<WebApplicationFactory<Program>>
             RowVersion = req.RowVersion
         };
 
-        var approveResp = await adminClient.PostAsync($"/api/v1/approvals/{req.Id}/decide", Json(approveDto));
+        var approveResp = await testOpsClient.PostAsync($"/api/v1/approvals/{req.Id}/decide", Json(approveDto));
         approveResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
         var body = await approveResp.Content.ReadAsStringAsync();
         body.Should().Contain("Segregation of duties");
@@ -352,8 +351,8 @@ public class Phase5ApprovalTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task SegregationOfDuties_InspectorCannotApproveRequestTheyChecked_ShouldReturnError()
     {
-        // Give Checker the approval permission temporarily in memory or test Admin performing inspection then approval
-        var adminClient = await AuthClientAsync(AdminUser, AdminPass);
+        // testops has both check and approval permissions
+        var testOpsClient = await AuthClientAsync("testops", "TestOps123!");
         var empClient = await AuthClientAsync(EmployeeUser, EmployeePass);
         var (suppId, vehId, drvId, matId) = await GetMasterIdsAsync();
 
@@ -375,29 +374,29 @@ public class Phase5ApprovalTests : IClassFixture<WebApplicationFactory<Program>>
         var req = (await ParseAsync<MaterialRequestDto>(createResp))!;
         await empClient.PostAsync($"/api/v1/requests/{req.Id}/submit", null);
 
-        // Admin (who has both check and approval permissions) performs inspection
+        // testops performs inspection
         var checkDto = new SubmitInspectionDto
         {
             Result = "ACCEPTED",
-            Remarks = "Admin inspected this",
+            Remarks = "Testops inspected this",
             Items = new List<CheckItemInputDto>
             {
                 new() { RequestItemId = req.Items[0].Id, ActualQuantity = 8m }
             }
         };
-        var checkResp = await adminClient.PostAsync($"/api/v1/checks/{req.Id}", Json(checkDto));
+        var checkResp = await testOpsClient.PostAsync($"/api/v1/checks/{req.Id}", Json(checkDto));
         checkResp.StatusCode.Should().Be(HttpStatusCode.OK);
         req = (await ParseAsync<MaterialRequestDto>(checkResp))!;
 
-        // Now Admin tries to approve the same request they just inspected!
+        // Now testops tries to approve the same request they just inspected!
         var approveDto = new SubmitApprovalDto
         {
             Action = "APPROVED",
-            Remarks = "Admin attempting to approve after inspecting",
+            Remarks = "Testops attempting to approve after inspecting",
             RowVersion = req.RowVersion
         };
 
-        var approveResp = await adminClient.PostAsync($"/api/v1/approvals/{req.Id}/decide", Json(approveDto));
+        var approveResp = await testOpsClient.PostAsync($"/api/v1/approvals/{req.Id}/decide", Json(approveDto));
         approveResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
         var body = await approveResp.Content.ReadAsStringAsync();
         body.Should().Contain("Segregation of duties");
