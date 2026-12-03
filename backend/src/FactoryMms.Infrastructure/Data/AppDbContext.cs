@@ -49,6 +49,11 @@ public class AppDbContext : DbContext
     public virtual DbSet<Recipe> Recipes { get; set; } = null!;
     public virtual DbSet<RecipeLine> RecipeLines { get; set; } = null!;
 
+    // Phase C2: Production Orders & Allocations
+    public virtual DbSet<ProductionOrder> ProductionOrders { get; set; } = null!;
+    public virtual DbSet<ProductionOrderStatusHistory> ProductionOrderStatusHistories { get; set; } = null!;
+    public virtual DbSet<ProductionOrderBatchAllocation> ProductionOrderBatchAllocations { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasPostgresExtension("pgcrypto");
@@ -845,6 +850,146 @@ public class AppDbContext : DbContext
                 .HasForeignKey(d => d.UnitId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("fk_recipe_lines_unit");
+        });
+
+        // ── Phase C2: Production Orders & Allocations ────────────────────────
+        modelBuilder.Entity<ProductionOrder>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("production_orders_pkey");
+            entity.ToTable("production_orders", t =>
+            {
+                t.HasCheckConstraint("chk_po_status",
+                    "status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'IN_PRODUCTION', 'COMPLETED', 'REJECTED', 'CANCELLED')");
+                t.HasCheckConstraint("chk_po_diff_users",
+                    "approved_by_id IS NULL OR approved_by_id <> created_by_id");
+            });
+
+            entity.HasIndex(e => e.OrderNumber, "production_orders_order_number_key").IsUnique();
+            entity.HasIndex(e => e.Status, "idx_production_orders_status");
+            entity.HasIndex(e => e.RecipeId, "idx_production_orders_recipe_id");
+            entity.HasIndex(e => e.CreatedById, "idx_production_orders_created_by");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.OrderNumber).HasMaxLength(50).HasColumnName("order_number");
+            entity.Property(e => e.RecipeId).HasColumnName("recipe_id");
+            entity.Property(e => e.RecipeVersion).HasColumnName("recipe_version");
+            entity.Property(e => e.PlannedOutputQuantity).HasPrecision(18, 4).HasColumnName("planned_output_quantity");
+            entity.Property(e => e.PlannedDate).HasColumnName("planned_date");
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("DRAFT").HasColumnName("status");
+            entity.Property(e => e.CreatedById).HasColumnName("created_by_id");
+            entity.Property(e => e.ApprovedById).HasColumnName("approved_by_id");
+            entity.Property(e => e.StartedById).HasColumnName("started_by_id");
+            entity.Property(e => e.Remarks).HasMaxLength(1000).HasColumnName("remarks");
+            entity.Property(e => e.ApprovedAt).HasColumnName("approved_at");
+            entity.Property(e => e.StartedAt).HasColumnName("started_at");
+            entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
+            entity.Property(e => e.CancelledAt).HasColumnName("cancelled_at");
+            entity.Property(e => e.RejectedAt).HasColumnName("rejected_at");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
+            entity.Property(e => e.RowVersion).HasDefaultValue(0).HasColumnName("row_version");
+
+            entity.HasOne(d => d.Recipe).WithMany()
+                .HasForeignKey(d => d.RecipeId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_po_recipe");
+
+            entity.HasOne(d => d.CreatedBy).WithMany()
+                .HasForeignKey(d => d.CreatedById)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_po_created_by");
+
+            entity.HasOne(d => d.ApprovedBy).WithMany()
+                .HasForeignKey(d => d.ApprovedById)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_po_approved_by");
+
+            entity.HasOne(d => d.StartedBy).WithMany()
+                .HasForeignKey(d => d.StartedById)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_po_started_by");
+        });
+
+        modelBuilder.Entity<ProductionOrderStatusHistory>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("production_order_status_history_pkey");
+            entity.ToTable("production_order_status_history");
+
+            entity.HasIndex(e => e.ProductionOrderId, "idx_posh_order_id");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.ProductionOrderId).HasColumnName("production_order_id");
+            entity.Property(e => e.FromStatus).HasMaxLength(30).HasColumnName("from_status");
+            entity.Property(e => e.ToStatus).HasMaxLength(30).HasColumnName("to_status");
+            entity.Property(e => e.ChangedById).HasColumnName("changed_by_id");
+            entity.Property(e => e.ChangedAt).HasDefaultValueSql("now()").HasColumnName("changed_at");
+            entity.Property(e => e.Remarks).HasMaxLength(1000).HasColumnName("remarks");
+
+            entity.HasOne(d => d.ProductionOrder).WithMany(p => p.StatusHistories)
+                .HasForeignKey(d => d.ProductionOrderId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_posh_order");
+
+            entity.HasOne(d => d.ChangedBy).WithMany()
+                .HasForeignKey(d => d.ChangedById)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_posh_user");
+        });
+
+        modelBuilder.Entity<ProductionOrderBatchAllocation>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("production_order_batch_allocations_pkey");
+            entity.ToTable("production_order_batch_allocations");
+
+            entity.HasIndex(e => e.ProductionOrderId, "idx_poba_order_id");
+            entity.HasIndex(e => e.MaterialId, "idx_poba_material_id");
+            entity.HasIndex(e => e.BatchId, "idx_poba_batch_id");
+            entity.HasIndex(e => e.StockId, "idx_poba_stock_id");
+            entity.HasIndex(e => e.Status, "idx_poba_status");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.ProductionOrderId).HasColumnName("production_order_id");
+            entity.Property(e => e.RecipeLineId).HasColumnName("recipe_line_id");
+            entity.Property(e => e.MaterialId).HasColumnName("material_id");
+            entity.Property(e => e.BatchId).HasColumnName("batch_id");
+            entity.Property(e => e.StockId).HasColumnName("stock_id");
+            entity.Property(e => e.LocationId).HasColumnName("location_id");
+            entity.Property(e => e.Quantity).HasPrecision(18, 4).HasColumnName("quantity");
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("ACTIVE").HasColumnName("status");
+            entity.Property(e => e.AllocatedAt).HasDefaultValueSql("now()").HasColumnName("allocated_at");
+            entity.Property(e => e.ReleasedAt).HasColumnName("released_at");
+            entity.Property(e => e.ReleaseReason).HasMaxLength(500).HasColumnName("release_reason");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
+
+            entity.HasOne(d => d.ProductionOrder).WithMany(p => p.Allocations)
+                .HasForeignKey(d => d.ProductionOrderId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_poba_order");
+
+            entity.HasOne(d => d.RecipeLine).WithMany()
+                .HasForeignKey(d => d.RecipeLineId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_poba_recipe_line");
+
+            entity.HasOne(d => d.Material).WithMany()
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_poba_material");
+
+            entity.HasOne(d => d.Batch).WithMany()
+                .HasForeignKey(d => d.BatchId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_poba_batch");
+
+            entity.HasOne(d => d.Stock).WithMany()
+                .HasForeignKey(d => d.StockId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_poba_stock");
+
+            entity.HasOne(d => d.Location).WithMany()
+                .HasForeignKey(d => d.LocationId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_poba_location");
         });
     }
 }

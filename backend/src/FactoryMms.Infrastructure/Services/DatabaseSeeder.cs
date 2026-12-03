@@ -87,11 +87,11 @@ public class DatabaseSeeder
             {
                 "user.manage", "master.manage", "request.create", "request.view_own", "request.view_all",
                 "report.view", "audit.view", "inventory.view_stock", "inventory.view_ledger", "inventory.reconcile", "inventory.adjust",
-                "recipe.manage"
+                "recipe.manage", "production.view"
             },
             ["EMPLOYEE"] = new() { "request.create", "request.view_own", "inventory.view_stock" },
             ["CHECKER"] = new() { "check.perform", "inventory.view_stock" },
-            ["MANAGER"] = new() { "approval.decide", "request.view_all", "report.view", "inventory.view_stock", "inventory.view_ledger" },
+            ["MANAGER"] = new() { "approval.decide", "request.view_all", "report.view", "inventory.view_stock", "inventory.view_ledger", "production.view" },
             ["GATE_OPERATOR"] = new() { "gate.confirm", "request.view_all", "inventory.view_stock" },
             ["PRODUCTION"] = new() { "production.create", "production.view", "inventory.view_stock" }
         };

@@ -372,6 +372,13 @@ namespace FactoryMms.Infrastructure.Migrations
                         .HasDefaultValue(0m)
                         .HasColumnName("quantity");
 
+                    b.Property<decimal>("ReservedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("reserved_quantity");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -922,6 +929,259 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.ToTable("permissions", (string)null);
                 });
 
+            modelBuilder.Entity("FactoryMms.Domain.Entities.ProductionOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_id");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("OrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("order_number");
+
+                    b.Property<DateTime>("PlannedDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_date");
+
+                    b.Property<decimal>("PlannedOutputQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("planned_output_quantity");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipe_id");
+
+                    b.Property<int>("RecipeVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("recipe_version");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rejected_at");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("remarks");
+
+                    b.Property<int>("RowVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("row_version");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid?>("StartedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("started_by_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("DRAFT")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("production_orders_pkey");
+
+                    b.HasIndex("ApprovedById");
+
+                    b.HasIndex("StartedById");
+
+                    b.HasIndex(new[] { "CreatedById" }, "idx_production_orders_created_by");
+
+                    b.HasIndex(new[] { "RecipeId" }, "idx_production_orders_recipe_id");
+
+                    b.HasIndex(new[] { "Status" }, "idx_production_orders_status");
+
+                    b.HasIndex(new[] { "OrderNumber" }, "production_orders_order_number_key")
+                        .IsUnique();
+
+                    b.ToTable("production_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("chk_po_diff_users", "approved_by_id IS NULL OR approved_by_id <> created_by_id");
+
+                            t.HasCheckConstraint("chk_po_status", "status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'IN_PRODUCTION', 'COMPLETED', 'REJECTED', 'CANCELLED')");
+                        });
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.ProductionOrderBatchAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("AllocatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("allocated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<Guid>("ProductionOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("production_order_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid?>("RecipeLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipe_line_id");
+
+                    b.Property<string>("ReleaseReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("release_reason");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("ACTIVE")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("StockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_id");
+
+                    b.HasKey("Id")
+                        .HasName("production_order_batch_allocations_pkey");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("RecipeLineId");
+
+                    b.HasIndex(new[] { "BatchId" }, "idx_poba_batch_id");
+
+                    b.HasIndex(new[] { "MaterialId" }, "idx_poba_material_id");
+
+                    b.HasIndex(new[] { "ProductionOrderId" }, "idx_poba_order_id");
+
+                    b.HasIndex(new[] { "Status" }, "idx_poba_status");
+
+                    b.HasIndex(new[] { "StockId" }, "idx_poba_stock_id");
+
+                    b.ToTable("production_order_batch_allocations", (string)null);
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.ProductionOrderStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("ChangedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by_id");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("from_status");
+
+                    b.Property<Guid>("ProductionOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("production_order_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("to_status");
+
+                    b.HasKey("Id")
+                        .HasName("production_order_status_history_pkey");
+
+                    b.HasIndex("ChangedById");
+
+                    b.HasIndex(new[] { "ProductionOrderId" }, "idx_posh_order_id");
+
+                    b.ToTable("production_order_status_history", (string)null);
+                });
+
             modelBuilder.Entity("FactoryMms.Domain.Entities.QrCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -967,6 +1227,136 @@ namespace FactoryMms.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("qr_codes", (string)null);
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.Recipe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("ExpectedYield")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(100m)
+                        .HasColumnName("expected_yield");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("OutputQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("output_quantity");
+
+                    b.Property<Guid>("OutputUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("output_unit_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("DRAFT")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("recipes_pkey");
+
+                    b.HasIndex("OutputUnitId");
+
+                    b.HasIndex(new[] { "ProductId" }, "idx_recipes_product_id");
+
+                    b.HasIndex(new[] { "ProductId" }, "idx_recipes_single_active_per_product")
+                        .IsUnique()
+                        .HasFilter("status = 'ACTIVE'");
+
+                    b.HasIndex(new[] { "Status" }, "idx_recipes_status");
+
+                    b.ToTable("recipes", (string)null);
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.RecipeLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("AllowedWastagePercentage")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("allowed_wastage_pct");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipe_id");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.HasKey("Id")
+                        .HasName("recipe_lines_pkey");
+
+                    b.HasIndex("UnitId");
+
+                    b.HasIndex(new[] { "MaterialId" }, "idx_recipe_lines_material_id");
+
+                    b.HasIndex(new[] { "RecipeId" }, "idx_recipe_lines_recipe_id");
+
+                    b.ToTable("recipe_lines", (string)null);
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.RefreshToken", b =>
@@ -1064,6 +1454,78 @@ namespace FactoryMms.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("request_items", (string)null);
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.RequestItemBatchAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("AllocatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("allocated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("ReleaseReason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("release_reason");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid>("RequestItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_item_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("ACTIVE")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("StockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_id");
+
+                    b.HasKey("Id")
+                        .HasName("request_item_batch_allocations_pkey");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("StockId");
+
+                    b.HasIndex(new[] { "BatchId" }, "idx_riba_batch");
+
+                    b.HasIndex(new[] { "RequestItemId" }, "idx_riba_request_item");
+
+                    b.ToTable("request_item_batch_allocations", (string)null);
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.RequestStatusHistory", b =>
@@ -1822,6 +2284,117 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("FactoryMms.Domain.Entities.ProductionOrder", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.User", "ApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("ApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_po_approved_by");
+
+                    b.HasOne("FactoryMms.Domain.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_po_created_by");
+
+                    b.HasOne("FactoryMms.Domain.Entities.Recipe", "Recipe")
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_po_recipe");
+
+                    b.HasOne("FactoryMms.Domain.Entities.User", "StartedBy")
+                        .WithMany()
+                        .HasForeignKey("StartedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_po_started_by");
+
+                    b.Navigation("ApprovedBy");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Recipe");
+
+                    b.Navigation("StartedBy");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.ProductionOrderBatchAllocation", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.MaterialBatch", "Batch")
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_poba_batch");
+
+                    b.HasOne("FactoryMms.Domain.Entities.StorageLocation", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_poba_location");
+
+                    b.HasOne("FactoryMms.Domain.Entities.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_poba_material");
+
+                    b.HasOne("FactoryMms.Domain.Entities.ProductionOrder", "ProductionOrder")
+                        .WithMany("Allocations")
+                        .HasForeignKey("ProductionOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_poba_order");
+
+                    b.HasOne("FactoryMms.Domain.Entities.RecipeLine", "RecipeLine")
+                        .WithMany()
+                        .HasForeignKey("RecipeLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_poba_recipe_line");
+
+                    b.HasOne("FactoryMms.Domain.Entities.InventoryStock", "Stock")
+                        .WithMany()
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_poba_stock");
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Location");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("ProductionOrder");
+
+                    b.Navigation("RecipeLine");
+
+                    b.Navigation("Stock");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.ProductionOrderStatusHistory", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.User", "ChangedBy")
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_posh_user");
+
+                    b.HasOne("FactoryMms.Domain.Entities.ProductionOrder", "ProductionOrder")
+                        .WithMany("StatusHistories")
+                        .HasForeignKey("ProductionOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_posh_order");
+
+                    b.Navigation("ChangedBy");
+
+                    b.Navigation("ProductionOrder");
+                });
+
             modelBuilder.Entity("FactoryMms.Domain.Entities.QrCode", b =>
                 {
                     b.HasOne("FactoryMms.Domain.Entities.MaterialRequest", "Request")
@@ -1832,6 +2405,57 @@ namespace FactoryMms.Infrastructure.Migrations
                         .HasConstraintName("fk_qr_request");
 
                     b.Navigation("Request");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.Recipe", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.Unit", "OutputUnit")
+                        .WithMany()
+                        .HasForeignKey("OutputUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipes_output_unit");
+
+                    b.HasOne("FactoryMms.Domain.Entities.Material", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipes_product");
+
+                    b.Navigation("OutputUnit");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.RecipeLine", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipe_lines_material");
+
+                    b.HasOne("FactoryMms.Domain.Entities.Recipe", "Recipe")
+                        .WithMany("Lines")
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipe_lines_recipe");
+
+                    b.HasOne("FactoryMms.Domain.Entities.Unit", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipe_lines_unit");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("Recipe");
+
+                    b.Navigation("Unit");
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.RefreshToken", b =>
@@ -1864,6 +2488,43 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.Navigation("Material");
 
                     b.Navigation("Request");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.RequestItemBatchAllocation", b =>
+                {
+                    b.HasOne("FactoryMms.Domain.Entities.MaterialBatch", "Batch")
+                        .WithMany("Allocations")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_riba_batch");
+
+                    b.HasOne("FactoryMms.Domain.Entities.StorageLocation", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_riba_location");
+
+                    b.HasOne("FactoryMms.Domain.Entities.RequestItem", "RequestItem")
+                        .WithMany("BatchAllocations")
+                        .HasForeignKey("RequestItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_riba_request_item");
+
+                    b.HasOne("FactoryMms.Domain.Entities.InventoryStock", "Stock")
+                        .WithMany("Allocations")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_riba_stock");
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Location");
+
+                    b.Navigation("RequestItem");
+
+                    b.Navigation("Stock");
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.RequestStatusHistory", b =>
@@ -1980,6 +2641,11 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.Navigation("MaterialRequests");
                 });
 
+            modelBuilder.Entity("FactoryMms.Domain.Entities.InventoryStock", b =>
+                {
+                    b.Navigation("Allocations");
+                });
+
             modelBuilder.Entity("FactoryMms.Domain.Entities.Material", b =>
                 {
                     b.Navigation("Batches");
@@ -1993,6 +2659,8 @@ namespace FactoryMms.Infrastructure.Migrations
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.MaterialBatch", b =>
                 {
+                    b.Navigation("Allocations");
+
                     b.Navigation("StockRows");
 
                     b.Navigation("Transactions");
@@ -2018,6 +2686,23 @@ namespace FactoryMms.Infrastructure.Migrations
                     b.Navigation("RequestItems");
 
                     b.Navigation("StatusHistories");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.ProductionOrder", b =>
+                {
+                    b.Navigation("Allocations");
+
+                    b.Navigation("StatusHistories");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.Recipe", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("FactoryMms.Domain.Entities.RequestItem", b =>
+                {
+                    b.Navigation("BatchAllocations");
                 });
 
             modelBuilder.Entity("FactoryMms.Domain.Entities.Supplier", b =>

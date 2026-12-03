@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="520" viewBox="0 0 1600 520" role="img" aria-labelledby="title desc">
+  <title id="title">Factory MMS — materials in motion, under control</title>
+  <desc id="desc">A midnight blue industrial scene with a warm gold route connecting material, inspection, approval, and inventory symbols.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07131b"/><stop offset=".55" stop-color="#10232c"/><stop offset="1" stop-color="#182a2e"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#f4cd83"/><stop offset="1" stop-color="#bd8750"/></linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#d5e1d9" stroke-opacity=".045"/></pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="1600" height="520" rx="28" fill="url(#bg)"/>
+  <rect width="1600" height="520" rx="28" fill="url(#grid)"/>
+  <circle cx="1260" cy="225" r="185" fill="#c59058" opacity=".08" filter="url(#glow)"/>
+  <path d="M0 420 160 340l125 36 150-125 135 64 180-174 146 75 134-114 156 73 142-98 272 95v328H0Z" fill="#09151b" opacity=".84"/>
+  <g fill="#172a30" stroke="#536261" stroke-opacity=".38">
+    <path d="M0 328h176v192H0zM190 274h174v246H190zM379 316h191v204H379zM584 232h194v288H584zM792 294h170v226H792zM977 258h204v262H977zM1194 314h177v206h-177zM1386 264h214v256h-214z"/>
+  </g>
+  <g fill="#d4b079" opacity=".45"><path d="M24 355h35v49H24zm55 0h35v49H79zm55 0h35v49h-35zM219 301h35v49h-35zm55 0h35v49h-35zm55 0h20v49h-20zM614 260h37v52h-37zm59 0h37v52h-37zm-59 79h37v52h-37zm59 0h37v52h-37zM1007 287h42v48h-42zm67 0h42v48h-42zm-67 76h42v48h-42zm67 0h42v48h-42zM1417 294h40v50h-40zm66 0h40v50h-40z"/></g>
+  <path d="M915 168h110c55 0 55 66 110 66h100" fill="none" stroke="#f2c77e" stroke-opacity=".22" stroke-width="18" filter="url(#glow)"/>
+  <path d="M915 168h110c55 0 55 66 110 66h100" fill="none" stroke="url(#gold)" stroke-width="3" stroke-dasharray="7 11"/>
+  <g transform="translate(900 150)"><circle r="19" fill="#13262d" stroke="#e8bd76" stroke-width="2"/><path d="M-7-8h14v16H-7zM-4-12h8v4h-8z" fill="none" stroke="#f4d496" stroke-width="1.7"/></g>
+  <g transform="translate(1135 234)"><circle r="19" fill="#13262d" stroke="#e8bd76" stroke-width="2"/><path d="m-8 0 5 5 10-11" fill="none" stroke="#f4d496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(1265 234)"><circle r="19" fill="#13262d" stroke="#e8bd76" stroke-width="2"/><path d="M-8-7h16v14h-16zM-4-11h8v4h-8z" fill="none" stroke="#f4d496" stroke-width="1.7"/></g>
+  <g transform="translate(130 128)">
+    <rect width="54" height="54" rx="14" fill="#e7bc76"/>
+    <path d="M14 14h12v12H14zm16 0h12v12H30zM14 30h12v12H14zm16 0h12v12H30z" fill="#15252b"/>
+  </g>
+  <text x="208" y="153" fill="#f5f1e7" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="19" font-weight="600" letter-spacing="4">OPERATIONS PLATFORM</text>
+  <text x="126" y="264" fill="#fff9ed" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="57" font-weight="650" letter-spacing="-1.8">Materials in motion.</text>
+  <text x="126" y="330" fill="#e8bd76" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="57" font-weight="650" letter-spacing="-1.8">Under control.</text>
+  <text x="130" y="375" fill="#bdc9c3" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" letter-spacing=".5">A clear, accountable path from request to verified inventory.</text>
+  <path d="M130 413h260" stroke="#d1a56c" stroke-opacity=".72" stroke-width="2"/>
+  <circle cx="130" cy="413" r="4" fill="#f2cb87"/>
+</svg>

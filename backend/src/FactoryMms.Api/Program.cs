@@ -105,6 +105,9 @@ builder.Services.AddScoped<IUnitConversionService, UnitConversionService>();
 builder.Services.AddScoped<IStorageLocationService, StorageLocationService>();
 // Phase C1 — Recipe (BOM) & Production
 builder.Services.AddScoped<IRecipeService, RecipeService>();
+// Phase C2 — Production Orders & Allocations
+builder.Services.AddScoped<IProductionOrderService, ProductionOrderService>();
+builder.Services.AddHostedService<ProductionOrderExpiryBackgroundService>();
 // Phase 11 — Background service to expire stale READY_FOR_GATE requests
 builder.Services.AddHostedService<RequestExpiryBackgroundService>();
 // Phase B1 — Background service to sweep for expired batches and emit expiry warnings
@@ -147,6 +150,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<FactoryMms.Application.Vali
 builder.Services.AddValidatorsFromAssemblyContaining<FactoryMms.Application.Validators.SubmitApprovalDtoValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<FactoryMms.Application.Validators.ConfirmGateValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<FactoryMms.Application.Validators.StockFilterParamsValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<FactoryMms.Application.Validators.CreateProductionOrderValidator>();
 
 // 6. Configure Authentication & JWT Bearer
 var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") 

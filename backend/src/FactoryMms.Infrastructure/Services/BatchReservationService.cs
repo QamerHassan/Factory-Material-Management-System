@@ -299,4 +299,246 @@ public class BatchReservationService : IBatchReservationService
         await _db.SaveChangesAsync(cancellationToken);
         return affectedRequestIds.ToList();
     }
+
+    public async Task<List<FactoryMms.Application.DTOs.ProductionOrders.ProductionOrderBatchAllocationDto>> AllocateFefoForProductionOrderAsync(
+        Guid orderId,
+        Guid managerId,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _db.ProductionOrders
+            .Include(o => o.Recipe)
+                .ThenInclude(r => r.Lines)
+                    .ThenInclude(l => l.Material)
+                        .ThenInclude(m => m.Unit)
+            .Include(o => o.Recipe)
+                .ThenInclude(r => r.Lines)
+                    .ThenInclude(l => l.Unit)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new NotFoundException($"Production order with ID '{orderId}' not found.");
+
+        if (order.Recipe == null)
+            throw new ValidationException("Production order does not have an associated recipe.");
+
+        var shouldManageTx = _db.Database.CurrentTransaction == null;
+        var tx = shouldManageTx ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            var result = new List<FactoryMms.Application.DTOs.ProductionOrders.ProductionOrderBatchAllocationDto>();
+            var now = DateTime.UtcNow;
+
+            // Recipe must be ACTIVE
+            if (!string.Equals(order.Recipe.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ValidationException($"Cannot approve production order: Recipe '{order.Recipe.Name}' is not ACTIVE (current status: {order.Recipe.Status}).");
+            }
+
+            var scaleFactor = order.PlannedOutputQuantity / order.Recipe.OutputQuantity;
+            var materialIds = order.Recipe.Lines.Select(l => l.MaterialId).Distinct().ToList();
+
+            var conversions = await _db.UnitConversions
+                .Where(uc => uc.MaterialId == null || materialIds.Contains(uc.MaterialId.Value))
+                .ToListAsync(cancellationToken);
+
+            foreach (var line in order.Recipe.Lines)
+            {
+                var scaledQty = line.Quantity * scaleFactor;
+                var grossInRecipeUnit = scaledQty * (1m + (line.AllowedWastagePercentage / 100m));
+
+                var totalNeededInStockUnit = ConvertRecipeUnitToStockUnit(
+                    grossInRecipeUnit,
+                    line.UnitId,
+                    line.Material.UnitId,
+                    line.MaterialId,
+                    line.Material.Name,
+                    line.Unit.Abbreviation,
+                    line.Material.Unit.Abbreviation,
+                    conversions);
+
+                if (totalNeededInStockUnit <= 0) continue;
+
+                // Lock stock rows for this material to prevent concurrent over-reservation
+                await _db.Database.ExecuteSqlRawAsync(
+                    "SELECT id FROM inventory_stock WHERE material_id = {0} FOR UPDATE",
+                    new object[] { line.MaterialId },
+                    cancellationToken);
+
+                // Candidate non-expired, available/legacy batches in FEFO order
+                var candidateStocks = await _db.InventoryStocks
+                    .Include(s => s.Batch)
+                    .Include(s => s.Location)
+                    .Where(s => s.MaterialId == line.MaterialId &&
+                                s.Quantity > s.ReservedQuantity &&
+                                (s.Batch.Status == "AVAILABLE" || s.Batch.Status == "LEGACY") &&
+                                (s.Batch.ExpiryDate == null || s.Batch.ExpiryDate > now))
+                    .OrderBy(s => s.Batch.ExpiryDate ?? DateTime.MaxValue)
+                    .ThenBy(s => s.Batch.CreatedAt)
+                    .ThenBy(s => s.BatchId)
+                    .ThenBy(s => s.LocationId)
+                    .ThenBy(s => s.Id)
+                    .ToListAsync(cancellationToken);
+
+                decimal totalAvailable = candidateStocks.Sum(s => s.Quantity - s.ReservedQuantity);
+
+                if (totalAvailable < totalNeededInStockUnit)
+                {
+                    var matName = line.Material?.Name ?? line.MaterialId.ToString();
+                    var unitAbbr = line.Material?.Unit?.Abbreviation ?? "units";
+                    throw new ConflictException(
+                        $"INSUFFICIENT_STOCK: Required {totalNeededInStockUnit:F3} {unitAbbr} of '{matName}', but only {totalAvailable:F3} available in non-expired batches.");
+                }
+
+                decimal remainingNeeded = totalNeededInStockUnit;
+                foreach (var cand in candidateStocks)
+                {
+                    if (remainingNeeded <= 0) break;
+
+                    decimal available = cand.Quantity - cand.ReservedQuantity;
+                    if (available <= 0) continue;
+
+                    decimal allocQty = Math.Min(remainingNeeded, available);
+                    cand.ReservedQuantity += allocQty;
+                    cand.UpdatedAt = now;
+                    remainingNeeded -= allocQty;
+
+                    var alloc = new ProductionOrderBatchAllocation
+                    {
+                        Id = Guid.NewGuid(),
+                        ProductionOrderId = order.Id,
+                        RecipeLineId = line.Id,
+                        MaterialId = line.MaterialId,
+                        BatchId = cand.BatchId,
+                        StockId = cand.Id,
+                        LocationId = cand.LocationId,
+                        Quantity = allocQty,
+                        Status = "ACTIVE",
+                        AllocatedAt = now,
+                        CreatedAt = now
+                    };
+
+                    _db.ProductionOrderBatchAllocations.Add(alloc);
+
+                    result.Add(new FactoryMms.Application.DTOs.ProductionOrders.ProductionOrderBatchAllocationDto
+                    {
+                        Id = alloc.Id,
+                        RecipeLineId = line.Id,
+                        MaterialId = line.MaterialId,
+                        MaterialCode = line.Material.MaterialCode,
+                        MaterialName = line.Material.Name,
+                        BatchId = cand.BatchId,
+                        BatchNo = cand.Batch.BatchNo,
+                        LocationId = cand.LocationId,
+                        LocationCode = cand.Location?.Code,
+                        Quantity = allocQty,
+                        UnitAbbreviation = line.Material.Unit.Abbreviation,
+                        ExpiryDate = cand.Batch.ExpiryDate,
+                        Status = "ACTIVE",
+                        AllocatedAt = now
+                    });
+                }
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+            if (tx != null) await tx.CommitAsync(cancellationToken);
+            return result;
+        }
+        catch
+        {
+            if (tx != null) await tx.RollbackAsync(cancellationToken);
+            throw;
+        }
+        finally
+        {
+            if (tx != null) await tx.DisposeAsync();
+        }
+    }
+
+    public async Task ReleaseAllocationsForProductionOrderAsync(
+        Guid orderId,
+        string releaseReason,
+        CancellationToken cancellationToken = default)
+    {
+        var activeAllocs = await _db.ProductionOrderBatchAllocations
+            .Include(a => a.Stock)
+            .Where(a => a.ProductionOrderId == orderId && a.Status == "ACTIVE")
+            .ToListAsync(cancellationToken);
+
+        if (activeAllocs.Count == 0) return; // Idempotent no-op
+
+        var now = DateTime.UtcNow;
+        foreach (var alloc in activeAllocs)
+        {
+            alloc.Status = "RELEASED";
+            alloc.ReleasedAt = now;
+            alloc.ReleaseReason = releaseReason;
+
+            if (alloc.Stock != null)
+            {
+                alloc.Stock.ReservedQuantity = Math.Max(0m, alloc.Stock.ReservedQuantity - alloc.Quantity);
+                alloc.Stock.UpdatedAt = now;
+            }
+            else if (alloc.StockId.HasValue)
+            {
+                var stock = await _db.InventoryStocks.FindAsync(new object[] { alloc.StockId.Value }, cancellationToken);
+                if (stock != null)
+                {
+                    stock.ReservedQuantity = Math.Max(0m, stock.ReservedQuantity - alloc.Quantity);
+                    stock.UpdatedAt = now;
+                }
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static decimal ConvertRecipeUnitToStockUnit(
+        decimal quantityInRecipeUnit,
+        Guid recipeUnitId,
+        Guid stockUnitId,
+        Guid materialId,
+        string materialName,
+        string recipeUnitAbbr,
+        string stockUnitAbbr,
+        List<UnitConversion> conversions)
+    {
+        if (recipeUnitId == stockUnitId)
+        {
+            return quantityInRecipeUnit;
+        }
+
+        // 1. Material-specific direct
+        var matDirect = conversions.FirstOrDefault(c =>
+            c.MaterialId == materialId && c.FromUnitId == recipeUnitId && c.ToUnitId == stockUnitId);
+        if (matDirect != null && matDirect.Factor > 0)
+        {
+            return quantityInRecipeUnit * matDirect.Factor;
+        }
+
+        // 2. Material-specific inverse
+        var matInverse = conversions.FirstOrDefault(c =>
+            c.MaterialId == materialId && c.FromUnitId == stockUnitId && c.ToUnitId == recipeUnitId);
+        if (matInverse != null && matInverse.Factor > 0)
+        {
+            return quantityInRecipeUnit / matInverse.Factor;
+        }
+
+        // 3. Global direct
+        var globDirect = conversions.FirstOrDefault(c =>
+            c.MaterialId == null && c.FromUnitId == recipeUnitId && c.ToUnitId == stockUnitId);
+        if (globDirect != null && globDirect.Factor > 0)
+        {
+            return quantityInRecipeUnit * globDirect.Factor;
+        }
+
+        // 4. Global inverse
+        var globInverse = conversions.FirstOrDefault(c =>
+            c.MaterialId == null && c.FromUnitId == stockUnitId && c.ToUnitId == recipeUnitId);
+        if (globInverse != null && globInverse.Factor > 0)
+        {
+            return quantityInRecipeUnit / globInverse.Factor;
+        }
+
+        throw new ValidationException(
+            $"Cannot convert recipe unit '{recipeUnitAbbr}' to stock unit '{stockUnitAbbr}' for material '{materialName}'. " +
+            "No unit conversion entry exists in the system.");
+    }
 }

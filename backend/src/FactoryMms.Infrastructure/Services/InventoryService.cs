@@ -520,9 +520,18 @@ public class InventoryService : IInventoryService
             .Where(a => a.Status == "ACTIVE")
             .ToListAsync();
 
+        var activePoAllocations = await _db.ProductionOrderBatchAllocations
+            .AsNoTracking()
+            .Where(a => a.Status == "ACTIVE")
+            .ToListAsync();
+
         var activeAllocByStockId = activeAllocations
             .Where(a => a.StockId.HasValue)
-            .GroupBy(a => a.StockId!.Value)
+            .Select(a => new { StockId = a.StockId!.Value, a.Quantity })
+            .Concat(activePoAllocations
+                .Where(a => a.StockId.HasValue)
+                .Select(a => new { StockId = a.StockId!.Value, a.Quantity }))
+            .GroupBy(a => a.StockId)
             .ToDictionary(g => g.Key, g => g.Sum(a => a.Quantity));
 
         var problems = new List<ReconcileProblemDto>();

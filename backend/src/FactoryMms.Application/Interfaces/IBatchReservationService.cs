@@ -54,4 +54,24 @@ public interface IBatchReservationService
         Guid batchId,
         string releaseReason,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Allocates and reserves ingredients and packaging for a ProductionOrder using FEFO order.
+    /// Locks candidate stock rows FOR UPDATE. Quarantined and expired batches are never allocated.
+    /// All-or-nothing: if any material is short, rolls back and throws ConflictException (409 INSUFFICIENT_STOCK).
+    /// </summary>
+    Task<List<DTOs.ProductionOrders.ProductionOrderBatchAllocationDto>> AllocateFefoForProductionOrderAsync(
+        Guid orderId,
+        Guid managerId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Releases all ACTIVE allocations for a production order, decrements ReservedQuantity on InventoryStock,
+    /// and marks allocations as 'RELEASED' with released_at and releaseReason.
+    /// Idempotent: if no ACTIVE allocations exist, no-op.
+    /// </summary>
+    Task ReleaseAllocationsForProductionOrderAsync(
+        Guid orderId,
+        string releaseReason,
+        CancellationToken cancellationToken = default);
 }

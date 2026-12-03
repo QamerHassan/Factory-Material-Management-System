@@ -1,240 +1,130 @@
-# Factory Material Management & Tracking System (Factory MMS)
+<div align="center">
 
-A production-ready Factory Material Management & Tracking System built with Next.js, .NET 8 Web API, EF Core, PostgreSQL, and Python FastAPI.
+<img src="docs/assets/factory-mms-banner.svg" alt="Factory MMS — materials in motion, under control" width="100%" />
 
----
+<h1>Factory Material Management System</h1>
 
-## Architecture & Technology Stack
+<p><strong>One accountable path from material request to verified stock movement.</strong></p>
 
-- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Axios, Lucide Icons
-- **Backend**: .NET 8 Web API, Entity Framework Core 8, JWT Authentication, BCrypt.Net, Serilog, FluentValidation
-- **Database**: PostgreSQL (21 core business tables + `refresh_tokens` + baseline migrations)
-- **AI Microservice**: Python FastAPI (Forecasting, anomaly detection, OCR placeholder)
+<p>
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" />
+  <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet" />
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" />
+  <img alt="Python" src="https://img.shields.io/badge/Python-FastAPI-009688?logo=fastapi&logoColor=white" />
+</p>
 
----
+</div>
 
-## Phase Status
+Factory MMS is a role-aware operations platform for managing factory materials. It connects request approvals, physical checks, gate verification, and inventory accounting in a traceable workflow, with optional AI assistance for forecasting and anomaly detection.
 
-- [x] **Phase 1: Project Setup + Auth + Roles** (Completed & Verified)
-  - Backend Clean Architecture (Domain, Application, Infrastructure, API, Tests)
-  - Database Baseline Migrations & Idempotent Seeder (Permissions, Roles, Demo Users)
-  - JWT Bearer Authentication & Refresh Token Rotation with SHA-256
-  - 20 Integration Tests passing (100% pass rate)
-  - Next.js Frontend with dark industrial design, responsive AppShell, role-based navigation, Axios interceptors
-  - Docker Compose configuration for multi-service deployment
-- [x] **Phase 2: Swagger UI + Master Data Management** (Completed & Verified)
-  - Swagger UI OpenAPI documentation with JWT Bearer scheme (`/swagger`, `/swagger/v1/swagger.json`)
-  - Full CRUD & lookup endpoints for Categories, Units, Materials, Suppliers, Vehicles, and Drivers
-  - Business rules: Case-insensitive unique constraints (409), deactivation without hard delete, referential unit change safety
-  - Zero-stock `inventory_stock` initialization on material creation
-  - Automated JSONB audit logging for all mutations with before/after snapshots
-  - Frontend Admin Master Data management suite with responsive `DataTable`, `FormModal`, `ConfirmDialog`, `StatusBadge`, `SearchableSelect`, and cached `useLookups` hook
-  - 29 Integration Tests passing (100% pass rate)
-- [x] **Phase 3: Material Request Workflow (Employee / Requester)** (Completed & Verified)
-  - Full State Machine implementation (11 statuses) with atomic transitions and concurrency guards
-  - Request numbering: `REQ-IN-000001` and `REQ-OUT-000001` (6-digit zero-padded, separate atomic counters)
-  - Create / Edit / Submit / Cancel workflow for IN (supplier required) and OUT (destination required)
-  - Zero stock impact on submit (stock adjustments reserved strictly for Phase 6 gate confirmation)
-  - Full status history tracking (`request_status_history`) and structured audit logs
-  - Checker notification dispatch on submission
-  - In-app Notification center (`GET/POST /api/v1/notifications`) with polling badge in AppShell
-  - Employee portal: Quick-action Dashboard, New Request form (multi-item with stock warnings), My Requests list with filtering, Request Detail with vertical Status Timeline
-  - Manager & Admin request portals with full filterable view and Admin cancellation capability
-  - 49 Integration Tests passing (100% pass rate: 29 Phase 1+2 + 20 Phase 3)
-- [x] **Phase 4: Physical Check (Checker / Inspector Workflow)** (Completed & Verified)
-  - Physical inspection workflow: `GET /checks/pending`, `GET /checks/{id}`, `POST /checks/{id}`, `GET /checks/history`, `GET /checks/summary`
-  - Business rules: segregation of duties (checker ≠ requester), exact item set validation, actual ≤ requested (config override), variance remarks threshold, OUT stock warning non-blocking
-  - State machine: `PENDING_CHECK → CHECKED → PENDING_APPROVAL` (accept); `PENDING_CHECK → REJECTED_CHECK` (reject)
-  - Checker portal: pending queue with auto-refresh (30s), item match/fill buttons, confirmation dialog, sticky action bar, success screen with next-pending button
-  - Inspection results exposed in all detail pages (Employee, Manager, Admin)
-  - 62 Integration Tests passing (13 new Phase 4 tests)
-- [x] **Phase 5: Manager Approval Workflow** (Completed & Verified)
-  - Approval workflow: `GET /approvals/pending`, `GET /approvals/{id}`, `POST /approvals/{id}/decide`, `GET /approvals/history`, `GET /approvals/summary`
-  - Business rules: segregation of duties (approver ≠ requester ≠ inspector), `REJECTED` requires remarks (min 5 chars), variance flag, OUT stock non-blocking warning
-  - State machine: `PENDING_APPROVAL → APPROVED → READY_FOR_GATE` (approve); `PENDING_APPROVAL → REJECTED_APPROVAL` (reject)
-  - Notifications: requester + all active GATE_OPERATOR users on approval; requester only on rejection
-  - Manager portal: dashboard with metrics, pending queue (cards/table, auto-refresh, variance tags, wait-time badges), approval screen with sticky bar, approval history
-  - Approval decision exposed in Employee, Manager, and Admin request detail pages
-  - 77 Integration Tests passing (15 new Phase 5 tests)
-- [x] **Phase 6: Gate Operations, QR Verification & Inventory Ledger** (Completed & Verified)
-  - QR Code generation (`GET /api/v1/requests/{id}/qr`) and live camera/manual scanning (`GET /api/v1/gate/lookup/{requestNo}`)
-  - Atomic confirmation (`POST /api/v1/gate/confirm`): the sole mechanism that updates stock balances
-  - Immutable transactions ledger (`inventory_transactions`) protected by PostgreSQL triggers
-  - Deadlock-free row locking (`SELECT ... FOR UPDATE`) ordered by material_id
-  - Segregation of duties: operator cannot confirm their own request
-  - Concurrency token protection via `rowVersion` (409 on conflict)
-  - Gate Operations Portal (`/gate`): KPI cards, HTML5 video camera QR scanner, Ready Queue, Transaction History
-  - Printable QR Gate Pass integrated into Employee Request Detail
-  - 93 Integration Tests passing (14 new Phase 6 tests)
-- [x] **Phase 7: Inventory (Stock Views, Ledger, Reconciliation)** (Completed & Verified)
-  - Real-time stock list, material stock detail, running balance calculation
-  - Ledger statement queries with seq-ordered audit trail
-  - Inventory reconciliation command with automated variance detection
-  - 109 Integration Tests passing
-- [x] **Phase 8: Notifications, Audit Trail & Reporting** (Completed & Verified)
-  - Real-time in-app notification center (polling, unread counts, mark-all-as-read)
-  - Full audit log querying with sensitive key redaction (passwords, tokens, keys)
-  - Movement, stock summary, and transaction reports with streaming CSV export
-  - CSV injection protection against Excel formula execution (`=`, `+`, `-`, `@`, tab, CR)
-  - 124 Integration Tests passing
-- [x] **Phase 9: AI Microservice Integration** (Completed & Verified)
-  - Python FastAPI microservice with demand forecasting, reorder suggestions, anomaly detection
-  - Internal network isolation (`127.0.0.1`), authenticated via `X-AI-Service-Key`
-  - Advisory-only architecture: system remains 100% operational when AI is offline
-  - 13 Python pytest tests passing; 139 .NET backend tests passing
-- [x] **Phase 10: Production Readiness, Hardening & E2E Testing** (Completed & Verified)
-  - Security hardening: CSRF/CSP headers, brute force login rate limiter, token revocation blacklist
-  - IDOR object-level authorization & Segregation of Duties matrix verification
-  - Performance: Database index migrations, stream-based exports, paginated lists
-  - Frontend E2E: 31 Playwright tests passing covering login, IN/OUT chain, gate lookup, CSV downloads
-  - Disaster recovery: Automated PostgreSQL backup/restore script (`scripts/backup_restore.py`) with zero-discrepancy drill verification
-  - 190 .NET backend tests passing; 13 Python tests passing; 31 Playwright E2E tests passing
+## At a glance
 
----
+- **Controlled workflows:** inbound and outbound requests move through inspection, approval, and gate confirmation.
+- **Reliable stock records:** movements are recorded in an inventory ledger; gate confirmation is the stock-changing step.
+- **Role-aware operations:** dedicated experiences for employees, checkers, managers, gate operators, and administrators.
+- **Useful visibility:** inventory views, movement reports, audit history, notifications, and CSV exports.
+- **Optional AI support:** forecasting, reorder suggestions, and anomaly detection run as an advisory service.
 
-## Demo Test Credentials
+## System map
 
-| Role | Username | Password | Default Portal Route |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `Admin` | `5121472` | `/admin` |
-| **Employee** | `employee` | `Employee123!` | `/employee` |
-| **Checker** | `checker` | `Checker123!` | `/checker` |
-| **Manager** | `manager` | `Manager123!` | `/manager` |
-| **Gate Operator** | `gate` | `Gate123!` | `/gate` |
+```mermaid
+flowchart LR
+    U[Desktop or mobile browser] --> W[Next.js web app]
+    W --> A[.NET 8 API]
+    A --> P[(PostgreSQL)]
+    A -. optional, advisory .-> I[Python FastAPI AI service]
+```
 
----
+## Technology
 
-## Local Development Setup
+| Area | Stack |
+| --- | --- |
+| Web | Next.js App Router, React, TypeScript, Tailwind CSS |
+| API | .NET 8, ASP.NET Core, Entity Framework Core |
+| Data | PostgreSQL |
+| AI service | Python, FastAPI, scikit-learn |
+| Quality | .NET integration tests, Python tests, Playwright end-to-end tests |
 
-### 1. Backend (.NET 8 Web API)
+## Repository layout
 
-Ensure PostgreSQL is running locally on port 5432, then:
+```text
+frontend/     Next.js application
+backend/      .NET solution (API, application, domain, infrastructure, tests)
+ai-service/   Optional forecasting and anomaly service
+docs/         Architecture, operations, API, and workflow guides
+scripts/      Database backup and maintenance utilities
+```
 
-```bash
+## Run locally
+
+### Requirements
+
+- .NET 8 SDK
+- Node.js and npm
+- Python 3.11 or compatible
+- PostgreSQL
+
+Configure the backend using environment variables or local user secrets. Set a PostgreSQL connection string and a strong JWT signing secret; never commit actual credentials. The AI service requires an `AI_SERVICE_API_KEY` of at least 32 characters. See [environment and run guide](08_ENV_AND_RUN.md), [operations guide](docs/OPERATIONS.md), and [database guide](docs/DB.md).
+
+### Start the API
+
+```powershell
 cd backend
+dotnet restore
 dotnet run --project src/FactoryMms.Api
 ```
-- Health checks: `http://localhost:5000/health` (DB check) and `http://localhost:5000/health/db`
-- Swagger UI (Development only): `http://localhost:5000/swagger`
 
-To run backend tests:
-```bash
-cd backend
-dotnet test --filter "Category!=Load"
+### Start the web app
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
 ```
 
-### 2. AI Microservice (Python FastAPI)
+Open `http://localhost:3000`. Configure the frontend API base URL for your local API as described in the run guide.
 
-```bash
+### Start the AI service (optional)
+
+```powershell
 cd ai-service
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+$env:AI_SERVICE_API_KEY = "replace-with-a-random-secret-of-at-least-32-characters"
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-To run AI service tests:
-```bash
-cd ai-service
-pytest -q
-```
+The application remains usable when the advisory AI service is unavailable.
 
-### 3. Frontend (Next.js)
+### Docker Compose
 
-```bash
-cd frontend
-npm.cmd install
-npm.cmd run dev
-```
+`docker-compose.yml` starts the API, web app, and AI service. PostgreSQL is managed separately; configure the backend environment and database before starting the stack.
 
-To run Playwright End-to-End tests:
-```bash
-cd frontend
-npx playwright test
-```
+## Request lifecycle
 
-### 4. Disaster Recovery & Invariant Verification Drill
+1. An employee creates and submits an inbound or outbound material request.
+2. A checker records the physical inspection and any quantity variance.
+3. A manager reviews the request and approves or rejects it.
+4. A gate operator verifies the approved request and confirms the physical movement.
+5. The system records the resulting inventory transaction and exposes the updated balance and history.
 
-```bash
-python scripts/backup_restore.py drill
-```
+## Documentation
 
-### 2. Frontend (Next.js)
+- [Architecture](01_ARCHITECTURE.md)
+- [API guide](docs/API.md)
+- [Workflow guide](docs/WORKFLOW.md)
+- [Security guide](docs/SECURITY.md)
+- [Operations guide](docs/OPERATIONS.md)
+- [Manual test guide](docs/MANUAL_TEST.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
 
-```bash
-cd frontend
-# On Windows PowerShell, use npm.cmd
-npm.cmd install
-npm.cmd run dev
-```
-- Web Application: `http://localhost:3000`
-- Login Page: `http://localhost:3000/login`
+## Project status
 
-### 3. Docker Compose
+This repository contains the implemented material tracking workflows and ongoing production planning work. Consult the project docs and current source for the latest implementation details. To contribute, create a focused branch, make the change, and open a pull request with a description of the behavior affected.
 
-```bash
-docker-compose up --build
-```
-*(Connects to host PostgreSQL instance on `localhost:5432` / `host.docker.internal`)*
+## Security
 
----
+Do not use demo or test credentials outside a local test environment. Configure unique secrets for each deployment, restrict database access, and rotate any credential that may have been exposed. See [security guidance](docs/SECURITY.md).
 
-## Mobile Camera QR Scanning Guide (HTTPS / LAN)
-
-Modern mobile browsers (Chrome, Safari, Edge) require a **Secure Context (HTTPS or localhost)** to grant camera permissions (`navigator.mediaDevices.getUserMedia`). When testing the Gate QR Scanner on a physical smartphone over local Wi-Fi:
-
-### Option A: Next.js Built-in Experimental HTTPS (Recommended)
-1. Start Next.js with the experimental HTTPS flag:
-   ```bash
-   cd frontend
-   npm run dev -- --experimental-https
-   ```
-2. Next.js generates a self-signed certificate. Open the displayed URL (`https://<your-lan-ip>:3000`) on your mobile browser.
-3. Accept the self-signed certificate warning in your phone's browser, then navigate to `/gate/lookup` and tap **"Start Camera"**.
-
-### Option B: Local Port Forwarding via ADB (Android USB)
-1. Connect your Android device via USB and enable USB Debugging.
-2. In Google Chrome desktop, visit `chrome://inspect/#devices`.
-3. Configure Port Forwarding: Port `3000` -> `localhost:3000`.
-4. Open `http://localhost:3000` in Chrome on your phone. Chrome treats `localhost` as a secure context, enabling camera access immediately without SSL certificates!
-
-### Option C: Cloudflare Tunnel or ngrok
-1. Run `ngrok http 3000` or `cloudflared tunnel --url http://localhost:3000`.
-2. Open the provided HTTPS forwarding URL directly on any mobile device.
-
----
-
-## End-to-End Manual Workflow Walkthrough
-
-Experience the full 5-stage material tracking lifecycle from requisition to inventory update:
-
-1. **Requisition (Employee)**
-   - Login as `employee` / `Employee123!` at `/login`.
-   - Go to `/employee/requests/new`.
-   - Select Request Type `IN` (Inbound Goods Receipt) or `OUT` (Outbound Dispatch).
-   - Add items, select materials, enter quantities, and click **Submit Request**.
-   - Status transitions to `PENDING_CHECK`.
-
-2. **Physical Inspection (Checker)**
-   - Login as `checker` / `Checker123!`.
-   - Access the Pending Checks queue at `/checker/pending`.
-   - Open the request, count items, enter `Actual Quantity` (or use "Match All").
-   - Click **Accept Inspection**. Status transitions to `PENDING_APPROVAL`.
-
-3. **Management Approval (Manager)**
-   - Login as `manager` / `Manager123!`.
-   - Access `/manager/approvals`.
-   - Review request, variance flags, and requester details.
-   - Click **Approve**. Status transitions to `READY_FOR_GATE`. A secure QR code is automatically generated!
-
-4. **Gate Verification & Physical Stock Confirmation (Gate Operator)**
-   - Login as `gate` / `Gate123!`.
-   - Navigate to `/gate/lookup`.
-   - Scan the QR pass using camera, or enter the Request Number manually (e.g., `REQ-IN-000001`).
-   - Confirm individual item quantities received/dispatched at the physical gate.
-   - Click **Confirm Gate Movement**. Status transitions to `COMPLETED`.
-   - **PostgreSQL atomic trigger & ledger update executes**: appends to `inventory_transactions` and updates `inventory_stock`.
-
-5. **Inventory & Ledger Verification (Admin / Manager)**
-   - Login as `Admin` / `5121472`.
-   - Navigate to `/admin/inventory`.
-   - Verify stock balances, real-time KPI cards, and movement history.
-   - Run **Reconciliation** (`/admin/inventory/reconcile`) to verify 100% cryptographic ledger continuity with 0 chain breaks!
+<div align="center"><sub>Built for clear ownership, accountable movements, and dependable factory operations.</sub></div>
