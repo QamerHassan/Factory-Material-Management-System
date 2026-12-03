@@ -129,4 +129,4 @@ Do not use demo or test credentials outside a local test environment. Configure 
 
 <div align="center"><sub>Built for clear ownership, accountable movements, and dependable factory operations.</sub></div>
 
-<div align="center"><sub>Made with love by Qamer Hassan</sub></div>
+<div align="center"><sub>Made with ❤️ by Qamer Hassan</sub></div>
