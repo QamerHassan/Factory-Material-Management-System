@@ -128,3 +128,5 @@ This repository contains the implemented material tracking workflows and ongoing
 Do not use demo or test credentials outside a local test environment. Configure unique secrets for each deployment, restrict database access, and rotate any credential that may have been exposed. See [security guidance](docs/SECURITY.md).
 
 <div align="center"><sub>Built for clear ownership, accountable movements, and dependable factory operations.</sub></div>
+
+<div align="center"><sub>Made with love by Qamer Hassan</sub></div>
