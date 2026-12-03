@@ -1,0 +1,21 @@
+{
+  "name": "Factory Material Management System",
+  "short_name": "FactoryMMS",
+  "description": "Industrial material tracking, gate pass, inspection, and inventory control platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

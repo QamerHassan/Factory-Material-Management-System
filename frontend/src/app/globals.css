@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+/* ── Theme Tokens ──────────────────────────────────────────────────────────── */
+:root {
+  color-scheme: dark;
+
+  /* Backgrounds */
+  --bg-base:      #0b0f19;   /* soft dark slate */
+  --bg-surface:   #111827;   /* slate-900 */
+  --bg-elevated:  #1f2937;   /* slate-800 */
+  --bg-overlay:   #374151;   /* slate-700 */
+
+  /* Inputs & Form Elements */
+  --input-bg:     #0b0f19;
+  --input-border: #374151;
+  --input-text:   #f9fafb;
+  --input-placeholder: #6b7280;
+
+  /* Borders */
+  --border-base:    #1f2937;  /* slate-800 */
+  --border-muted:   #111827;  /* slate-900 */
+  --border-accent:  rgba(6,182,212,0.25); /* cyan-500/25 */
+
+  /* Text */
+  --text-primary:   #f9fafb;  /* gray-50 */
+  --text-secondary: #9ca3af;  /* gray-400 */
+  --text-muted:     #6b7280;  /* gray-500 */
+
+  /* Brand / Primary */
+  --color-primary:    #06b6d4; /* cyan-500 */
+  --color-primary-fg: #0b0f19;
+
+  /* Status */
+  --color-success:  #10b981; /* emerald-500 */
+  --color-warning:  #f59e0b; /* amber-500  */
+  --color-danger:   #f43f5e; /* rose-500   */
+  --color-info:     #3b82f6; /* blue-500   */
+
+  /* Stock status (consistent across all charts) */
+  --status-ok:         #10b981;
+  --status-low:        #f59e0b;
+  --status-out:        #f43f5e;
+  --status-overstock:  #8b5cf6;
+
+  /* Chart palette (consistent series colors) */
+  --chart-in:      #06b6d4;
+  --chart-out:     #f59e0b;
+  --chart-pending: #3b82f6;
+  --chart-approved:#10b981;
+  --chart-rejected:#f43f5e;
+  --chart-1:  #06b6d4;
+  --chart-2:  #f59e0b;
+  --chart-3:  #10b981;
+  --chart-4:  #f43f5e;
+  --chart-5:  #8b5cf6;
+  --chart-6:  #ec4899;
+  --chart-7:  #14b8a6;
+  --chart-8:  #f97316;
+
+  /* Chart chrome */
+  --chart-grid:    rgba(156,163,175,0.12);
+  --chart-tooltip-bg:   #1f2937;
+  --chart-tooltip-border:#374151;
+  --chart-axis-text:#9ca3af;
+}
+
+/* Light theme overrides */
+.light {
+  color-scheme: light;
+
+  --bg-base:      #f8fafc;
+  --bg-surface:   #ffffff;
+  --bg-elevated:  #f1f5f9;
+  --bg-overlay:   #e2e8f0;
+
+  /* Inputs & Form Elements */
+  --input-bg:     #ffffff;
+  --input-border: #cbd5e1;
+  --input-text:   #0f172a;
+  --input-placeholder: #94a3b8;
+
+  --border-base:  #e2e8f0;
+  --border-muted: #f1f5f9;
+  --border-accent:rgba(6,182,212,0.3);
+
+  --text-primary:   #0f172a;
+  --text-secondary: #475569;
+  --text-muted:     #94a3b8;
+
+  --chart-grid:   rgba(100,116,139,0.15);
+  --chart-tooltip-bg:   #ffffff;
+  --chart-tooltip-border:#e2e8f0;
+  --chart-axis-text:#64748b;
+}
+
+/* ── Base Styles ───────────────────────────────────────────────────────────── */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body, * {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-base); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ── Chart container helpers ───────────────────────────────────────────────── */
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: var(--chart-grid) !important;
+}
+.recharts-text {
+  fill: var(--chart-axis-text) !important;
+}
+.recharts-tooltip-wrapper {
+  outline: none !important;
+}
+
+/* ── Universal Form Elements & Theme Helper Classes ──────────────────────── */
+.app-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-base);
+  border-radius: 1rem;
+}
+
+.app-input {
+  background-color: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--text-primary);
+  border-radius: 0.75rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.app-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2);
+}
+.app-input::placeholder {
+  color: var(--input-placeholder);
+}
+
+/* ── Print: QR always dark-on-white ───────────────────────────────────────── */
+@media print {
+  body, .qr-print-area {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .qr-print-area * {
+    background: transparent !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+  }
+}
